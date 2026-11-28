@@ -14,6 +14,7 @@
                     <group name="nfe_dfe_settings" string="NF-e DF-e Settings">
                         <group>
                             <field name="nfe_dfe_version" required="1" />
+                            <field name="nfe_dfe_environment" />
                         </group>
                         <group>
                             <field name="nfe_auto_fetch" />
