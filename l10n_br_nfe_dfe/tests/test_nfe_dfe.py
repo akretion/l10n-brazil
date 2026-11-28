@@ -1530,3 +1530,26 @@ class TestDFe(TransactionCase):
         self.assertEqual(mde.protocol_date.hour, 13)
         self.assertEqual(mde.protocol_date.minute, 30)
         self.assertEqual(mde.protocol_date.second, 0)
+
+    def test_dfe_environment_follows_nfe_environment_by_default(self):
+        """An empty DF-e environment queries the NF-e environment of the company."""
+        self.company.nfe_environment = "2"
+        self.company.nfe_dfe_environment = False
+        client = self.company._dfe_get_processor("nfe")
+        self.assertEqual(client.ambiente, "2")
+
+    def test_dfe_environment_overrides_nfe_environment(self):
+        """An explicit DF-e environment reads that stream, whatever we transmit in."""
+        from nfelib.nfe.client.v4_0.servers import Endpoint
+
+        self.company.nfe_environment = "2"
+        self.company.nfe_dfe_environment = "1"
+        client = self.company._dfe_get_processor("nfe")
+        # Tamb.PROD.value is the string "1": an int would keep the
+        # homologation endpoint and SEFAZ would answer cStat 252.
+        self.assertEqual(client.ambiente, "1")
+        self.assertTrue(
+            client._get_location(Endpoint.NFEDISTRIBUICAODFE).startswith(
+                "https://www1.nfe.fazenda.gov.br/"
+            )
+        )
