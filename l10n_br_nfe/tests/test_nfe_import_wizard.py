@@ -763,6 +763,8 @@ class NFeImportWizardTest(TransactionCase):
         supplier = self._create_xml_issuer_supplier()
         products = self._create_products_with_codes(["PRE-D-9301", "PRE-D-9302"])
         order = self._create_confirmed_po(supplier, products)
+        # the candidate model is a SQL view: flush the PO this test created
+        self.env.flush_all()
         candidate = self.env["l10n_br_fiscal.document.import.match.candidate"].search(
             [("source_type", "=", "po_line"), ("id", "=", order.order_line[0].id)]
         )
