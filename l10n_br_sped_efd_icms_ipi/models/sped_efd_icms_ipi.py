@@ -138,7 +138,11 @@ class Registro0000(models.Model):
             ("1", "Outros"),
         ],
         string="Indicador tipo atividade",
-        default="0",
+        default=lambda self: self._default_ind_ativ(),
+        help="Industrial ou equiparado a industrial (0) só para a empresa "
+        "contribuinte de IPI: ela precisa da apuração do IPI (E500) e da "
+        "classificação do estabelecimento (0002). Qualquer outra empresa é "
+        "Outros (1).",
     )
 
     CLAS_ESTAB_IND = fields.Selection(
@@ -156,8 +160,30 @@ class Registro0000(models.Model):
         ],
         string="classificação do estabelecimento conforme tabela 4",
         help="classificação do estabelecimento conforme tabela 4.5.5",
+        default=lambda self: self._default_clas_estab_ind(),
         # required=True,
     )
+
+    def _is_ipi_taxpayer(self, company):
+        return bool(company.is_industry or company.ripi)
+
+    @api.model
+    def _default_ind_ativ(self):
+        return "0" if self._is_ipi_taxpayer(self.env.company) else "1"
+
+    @api.model
+    def _default_clas_estab_ind(self):
+        company = self.env.company
+        return company.industry_type if self._is_ipi_taxpayer(company) else False
+
+    @api.onchange("company_id")
+    def _onchange_company_activity(self):
+        """O indicador de atividade e a classificação seguem a empresa."""
+        for declaration in self:
+            company = declaration.company_id
+            taxpayer = self._is_ipi_taxpayer(company)
+            declaration.IND_ATIV = "0" if taxpayer else "1"
+            declaration.CLAS_ESTAB_IND = company.industry_type if taxpayer else False
 
     @api.model
     def _append_top_view_elements(self, group, inline=False):
