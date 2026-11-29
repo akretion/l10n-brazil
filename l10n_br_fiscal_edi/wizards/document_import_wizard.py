@@ -87,13 +87,13 @@ class DocumentImportWizard(models.TransientModel):
             if previous is not None:
                 raise UserError(
                     _(
-                        "The match source %(source)s is selected twice: on the "
+                        "The match source %(match_source)s is selected twice: on the "
                         "document line %(first)s and on %(second)s. An order "
                         "line or a receipt move can be matched by one document "
                         "line only — clear one of them, or import the line "
                         "without a source and reconcile it in the bill "
                         "matching screen.",
-                        source=line.match_source_id.display_name,
+                        match_source=line.match_source_id.display_name,
                         first=previous.product_code or previous.product_name,
                         second=line.product_code or line.product_name,
                     )

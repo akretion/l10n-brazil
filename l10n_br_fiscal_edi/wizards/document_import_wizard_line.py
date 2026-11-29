@@ -182,9 +182,9 @@ class DocumentImportWizardLine(models.TransientModel):
                 "warning": {
                     "title": _("Match source already used"),
                     "message": _(
-                        "%(source)s is already selected for another line of "
+                        "%(match_source)s is already selected for another line of "
                         "this document, and the import will refuse it.",
-                        source=self.match_source_id.display_name,
+                        match_source=self.match_source_id.display_name,
                     ),
                 }
             }
