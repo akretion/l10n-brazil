@@ -564,17 +564,11 @@ class NFeImportWizardTest(TransactionCase):
         line = self.wizard.imported_products_ids[0]
         self.assertTrue(line.match_source_id)
         source = line.match_source_id
-        # with purchase_stock the receipt move wins over its own PO line
-        if (
-            "purchase_line_id"
-            in self.env.get("stock.move", self.env["purchase.order.line"])._fields
-        ):
-            self.assertEqual(source.source_type, "stock_move")
-            self.assertEqual(source.po_ref, order.name)
-            self.assertEqual(source.po_line_no, 1)
-        else:
-            self.assertEqual(source.source_type, "po_line")
-            self.assertEqual(source.id, order.order_line.id)
+        # the PO line wins over the receipt move it produced: it is the line
+        # the operator ordered, and the reference written on the bill derives
+        # from it either way
+        self.assertEqual(source.source_type, "po_line")
+        self.assertEqual(source.id, order.order_line.id)
         self.assertEqual(line.product_id, product)
         self.assertEqual(line.uom_internal, product.uom_id)
 
