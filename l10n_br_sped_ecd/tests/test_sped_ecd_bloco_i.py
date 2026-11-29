@@ -83,6 +83,7 @@ class SpedEcdBlocoITest(common.TransactionCase):
         # conta em BRL: amount_currency fica zerado
         line.amount_currency = 0.0
         line.partner_id.id = False
+        line.name = "Venda NF 123"
         values = self.env["l10n_br_sped.ecd.i250"]._map_from_odoo(
             line, None, self.declaration
         )
@@ -90,3 +91,5 @@ class SpedEcdBlocoITest(common.TransactionCase):
         self.assertEqual(values["VL_DC_MF"], 75.5)
         self.assertEqual(values["IND_DC"], "C")
         self.assertEqual(values["COD_PART"], "")
+        # o PVA recusa a partida sem histórico
+        self.assertEqual(values["HIST"], "Venda NF 123")
