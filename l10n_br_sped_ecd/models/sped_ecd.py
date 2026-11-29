@@ -492,21 +492,22 @@ class RegistroI200(models.Model):
         else:
             return [
                 ("company_id", "=", declaration.company_id.id),
-                ("state", "=", "open"),
-                ("date", ">", declaration.DT_INI),
-                ("date", "<", declaration.DT_FIN),
+                ("state", "=", "posted"),
+                ("date", ">=", declaration.DT_INI),
+                ("date", "<=", declaration.DT_FIN),
             ]
 
     @api.model
     def _map_from_odoo(self, record, parent_record, declaration, index=0):
+        amount = sum(record.line_ids.mapped("debit"))
         return {
             "NUM_LCTO": record.name,  # Número ou Código de identificação
-            "DT_LCTO": record.create_date,  # Data do lançamento.
-            "VL_LCTO": record.fiscal_amount_total,  # Valor do lançamento.
+            "DT_LCTO": record.date,  # Data do lançamento.
+            "VL_LCTO": amount,  # Valor do lançamento.
             "IND_LCTO": "N",
             "DT_LCTO_EXT": record.date,  # O Data de ocorrência dos fatos
             # Valor do lançamento em moeda funcional
-            "VL_LCTO_MF": record.fiscal_amount_total,
+            "VL_LCTO_MF": amount,
         }
 
 
@@ -524,25 +525,26 @@ class RegistroI250(models.Model):
             ("company_id", "=", declaration.company_id.id),
             ("parent_state", "=", "posted"),
             ("move_id", "=", parent_record.id),
-            ("display_type", "=", False),
+            ("display_type", "not in", ("line_section", "line_note")),
             # ("date", ">", date_start),
             # ("date", "<", date_end),
         ]
 
     @api.model
     def _map_from_odoo(self, record, parent_record, declaration, index=0):
+        amount = abs(record.debit or record.credit)
         return {
             "COD_CTA": record.account_id.code,
             # "COD_CCUS": 0,  # Código do centro de custos.
-            "VL_DC": record.amount_currency,  # Valor da partida.
+            "VL_DC": amount,  # Valor da partida.
             "IND_DC": record.debit > 0
             and "D"
             or "C",  # Indicador da natureza da partida: D - Débito; C - Cré...
             # "NUM_ARQ": 0,  # Número, Código ou caminho de localização dos documen...
             # "COD_HIST_PAD": 0,  # Código do histórico padronizado, conforme tabel...
             # "HIST": 0,  # O Histórico completo da partida ou histórico complement...
-            "COD_PART": record.partner_id.id,  # ?,  # Código identificação participante
-            "VL_DC_MF": record.amount_currency,  # Valor da partida em moeda funcional
+            "COD_PART": record.partner_id.id or "",  # Código identificação participante
+            "VL_DC_MF": amount,  # Valor da partida em moeda funcional
             # "IND_DC_MF": 0,  # Indicador da natureza da partida em moeda funciona...
         }
 
