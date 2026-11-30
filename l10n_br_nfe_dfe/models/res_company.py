@@ -12,6 +12,7 @@ from odoo.addons.l10n_br_fiscal_dfe.constants.dfe import (
     DFE_VERSIONS,
 )
 from odoo.addons.l10n_br_fiscal_dfe.tools import utils
+from odoo.addons.l10n_br_nfe.constants.nfe import NFE_ENVIRONMENTS
 
 try:
     from nfelib.nfe.client.v4_0.dfe import DfeClient
@@ -37,6 +38,20 @@ class ResCompany(models.Model):
         selection=DFE_VERSIONS,
         default=DFE_VERSION_DEFAULT,
         string="NF-e DF-e Version",
+    )
+
+    nfe_dfe_environment = fields.Selection(
+        selection=NFE_ENVIRONMENTS,
+        string="NF-e DF-e Environment",
+        help=(
+            "Environment used to query the NF-e distribution web service "
+            "(NFeDistribuicaoDFe).\n"
+            "Leave it empty to follow the NF-e environment of the company.\n"
+            "Set it explicitly when the DF-e stream has to be read from another "
+            "environment than the one used to transmit: a distribution query "
+            "writes nothing at SEFAZ, so a non-production database can consume "
+            "the production documents without being able to emit anything."
+        ),
     )
 
     nfe_last_nsu = fields.Char(string="NF-e Last NSU", size=25, default="0")
@@ -83,7 +98,7 @@ class ResCompany(models.Model):
         # of _get_br_certificate().
         certificate = self._get_br_certificate()
         return DfeClient(
-            ambiente=self.nfe_environment,
+            ambiente=self.nfe_dfe_environment or self.nfe_environment,
             uf=self.state_id.ibge_code,
             pkcs12_data=base64.b64decode(certificate.content),
             pkcs12_password=certificate.pkcs12_password,

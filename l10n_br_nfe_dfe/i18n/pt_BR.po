@@ -171,6 +171,30 @@ msgid "NF-e DF-e Version"
 msgstr "Versão do DF-e (NF-e)"
 
 #. module: l10n_br_nfe_dfe
+#: model:ir.model.fields,field_description:l10n_br_nfe_dfe.field_res_company__nfe_dfe_environment
+msgid "NF-e DF-e Environment"
+msgstr "Ambiente do DF-e (NF-e)"
+
+#. module: l10n_br_nfe_dfe
+#: model:ir.model.fields,help:l10n_br_nfe_dfe.field_res_company__nfe_dfe_environment
+msgid ""
+"Environment used to query the NF-e distribution web service "
+"(NFeDistribuicaoDFe).\n"
+"Leave it empty to follow the NF-e environment of the company.\n"
+"Set it explicitly when the DF-e stream has to be read from another "
+"environment than the one used to transmit: a distribution query "
+"writes nothing at SEFAZ, so a non-production database can consume "
+"the production documents without being able to emit anything."
+msgstr ""
+"Ambiente usado para consultar o serviço de distribuição de NF-e "
+"(NFeDistribuicaoDFe).\n"
+"Deixe vazio para seguir o ambiente da NF-e da empresa.\n"
+"Preencha para ler o fluxo de DF-e de um ambiente diferente do de "
+"transmissão: a consulta de distribuição não grava nada na SEFAZ, então uma "
+"base fora de produção pode consumir os documentos de produção sem poder "
+"emitir nada."
+
+#. module: l10n_br_nfe_dfe
 #: model:ir.model.fields,help:l10n_br_nfe_dfe.field_res_company__nfe_dfe_next_query
 msgid "NF-e DF-e distribution will not be queried before this time."
 msgstr "A distribuição DF-e (NF-e) não será consultada antes deste horário."

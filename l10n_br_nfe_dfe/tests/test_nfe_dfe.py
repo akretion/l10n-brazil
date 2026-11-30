@@ -57,7 +57,7 @@ def _build_dfe_response(
     parts = []
     for nsu, schema, xml_content in doczip_list:
         encoded = _gzip_base64(xml_content)
-        parts.append(f'<docZip NSU="{nsu}" schema="{schema}">' f"{encoded}</docZip>")
+        parts.append(f'<docZip NSU="{nsu}" schema="{schema}">{encoded}</docZip>')
     doczip_xml = "".join(parts)
     return (
         '<?xml version="1.0" encoding="UTF-8"?>'
@@ -229,6 +229,49 @@ class TestDFe(TransactionCase):
         self.env.company.certificate_id = False
         processor = other_company.with_user(self.env.user)._dfe_get_processor("nfe")
         self.assertTrue(processor)
+
+    def _ensure_company_certificate(self):
+        """Give self.company a fake A1 so _dfe_get_processor can build a client."""
+        if self.company.certificate_id:
+            return
+        self.company.certificate_id = self.env["certificate.certificate"].create(
+            {
+                "pkcs12_password": "123456",
+                "content": misc.create_fake_certificate_file(
+                    valid=True,
+                    passwd="123456",
+                    issuer="EMISSOR A TESTE",
+                    country="BR",
+                    subject="CERTIFICADO VALIDO TESTE",
+                ),
+                "company_id": self.company.id,
+            }
+        )
+
+    def test_dfe_environment_follows_nfe_environment_by_default(self):
+        """An empty DF-e environment queries the NF-e environment of the company."""
+        self._ensure_company_certificate()
+        self.company.nfe_environment = "2"
+        self.company.nfe_dfe_environment = False
+        client = self.company._dfe_get_processor("nfe")
+        self.assertEqual(client.ambiente, "2")
+
+    def test_dfe_environment_overrides_nfe_environment(self):
+        """An explicit DF-e environment reads that stream, whatever we transmit in."""
+        from nfelib.nfe.client.v4_0.servers import Endpoint
+
+        self._ensure_company_certificate()
+        self.company.nfe_environment = "2"
+        self.company.nfe_dfe_environment = "1"
+        client = self.company._dfe_get_processor("nfe")
+        # Tamb.PROD.value is the string "1": an int would keep the
+        # homologation endpoint and SEFAZ would answer cStat 252.
+        self.assertEqual(client.ambiente, "1")
+        self.assertTrue(
+            client._get_location(Endpoint.NFEDISTRIBUICAODFE).startswith(
+                "https://www1.nfe.fazenda.gov.br/"
+            )
+        )
 
     def test_utils(self):
         # format_nsu with valid values
@@ -1134,9 +1177,7 @@ class TestDFe(TransactionCase):
     @mock.patch.object(DefaultTransport, "post")
     def test_create_from_unknown_schema(self, mock_post):
         """Unknown schema creates a minimal DFe record."""
-        unknown_xml = (
-            '<unknownDoc xmlns="http://example.com">' "<id>1</id></unknownDoc>"
-        )
+        unknown_xml = '<unknownDoc xmlns="http://example.com"><id>1</id></unknownDoc>'
         response = _build_dfe_response(
             [("000000000000302", "unknownDoc_v1.00.xsd", unknown_xml)],
             ult_nsu="000000000000302",
