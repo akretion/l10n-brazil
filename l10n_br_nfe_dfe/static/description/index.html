@@ -491,7 +491,11 @@ ODOO_QUEUE_JOB_CHANNELS=root:2,root.dfe:1
 (Configurações DF-e):</p>
 <ul class="simple">
 <li><strong>Versão DF-e</strong>: versão do serviço (padrão: 1.01)</li>
-<li><strong>Ambiente DF-e</strong>: Produção ou Homologação</li>
+<li><strong>Ambiente DF-e</strong>: Produção ou Homologação. Vazio (padrão) segue o
+ambiente da NF-e da empresa. Preencha quando o fluxo de distribuição
+precisar ser lido de outro ambiente que o de transmissão: a consulta
+de distribuição não grava nada na SEFAZ, então uma base de teste pode
+consumir os documentos de produção sem poder emitir nada.</li>
 <li><strong>Busca automática de DF-e</strong>: habilita a consulta automática via cron</li>
 <li><strong>Manifestação Automática do Destinatário (NF-e)</strong>: envia ciência da
 operação automaticamente para cada resumo de NF-e recebido</li>

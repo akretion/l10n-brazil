@@ -24,7 +24,11 @@ Em **Faturamento > Configuração > Empresas**, na aba **Fiscal > DF-e**
 (Configurações DF-e):
 
 - **Versão DF-e**: versão do serviço (padrão: 1.01)
-- **Ambiente DF-e**: Produção ou Homologação
+- **Ambiente DF-e**: Produção ou Homologação. Vazio (padrão) segue o ambiente
+  da NF-e da empresa. Preencha quando o fluxo de distribuição precisar ser lido
+  de outro ambiente que o de transmissão: a consulta de distribuição não grava
+  nada na SEFAZ, então uma base de teste pode consumir os documentos de produção
+  sem poder emitir nada.
 - **Busca automática de DF-e**: habilita a consulta automática via cron
 - **Manifestação Automática do Destinatário (NF-e)**: envia ciência da
   operação automaticamente para cada resumo de NF-e recebido
