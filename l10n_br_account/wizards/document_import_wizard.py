@@ -95,6 +95,7 @@ class DocumentImportWizard(models.TransientModel):
             move_type=move_type,
             reset_header=bool(existing_move),
         ).id
+        self._post_import_move_link(move_model.browse(move_id))
 
         attachments = (
             self.env["ir.attachment"]
@@ -148,6 +149,18 @@ class DocumentImportWizard(models.TransientModel):
                     "res_ids": moves.ids,
                     "res_model": "account.move",
                 }
+
+    def _post_import_move_link(self, move):
+        """Hook: complete the bill with what the document only refers to.
+
+        The import knows the document, not the business objects it comes
+        from. A module that does (``l10n_br_purchase`` linking the bill to the
+        order it answers) overrides this to write the missing links right
+        after the bill is created, before it is posted: posting turns the bill
+        into an accounting entry and the matches that depend on it (stock,
+        quantity invoiced) must already see a consistent bill.
+        """
+        return move
 
     def _auto_post_imported_move(self, move_id):
         """Post the bill just imported, when the company asks for it.
