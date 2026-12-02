@@ -1268,3 +1268,62 @@ class NFeImportWizardTest(TransactionCase):
         self.assertTrue(outbound)
         self.assertEqual(outbound.fiscal_operation_type, "out")
         self.assertNotEqual(outbound, operation)
+
+    def test_origin_engine_answers_without_a_wizard(self):
+        """The origin engine is a service, not a behaviour of the transient form.
+
+        Any other entry point (DF-e inbox batch, access key, zip, an integration
+        or a queue worker) has no `l10n_br_fiscal.document.import.wizard` to
+        ask: it passes the facts (company, issuer, product, line hints) and gets
+        the same answer the form gets.
+        """
+        if self.env.get("purchase.order") is None:
+            self.skipTest("purchase module not installed")
+        supplier = self._create_xml_issuer_supplier()
+        first, second = self._create_products_with_codes(["SVC-A-7001", "SVC-B-7002"])
+        order = self._create_confirmed_po(supplier, [first, second])
+
+        mock = MagicMock()
+        mock.xPed = order.name
+        mock.nItemPed = "2"
+
+        engine = self.env["l10n_br_fiscal.document.import.match"]
+        candidate = engine.match_candidate(
+            self.env.ref("base.main_company"), supplier, mock, second
+        )
+        self.assertTrue(candidate)
+        self.assertEqual(candidate.id, order.order_line[1].id)
+
+    def test_reordered_order_shifts_the_positional_key(self):
+        """nItemPed is a position: reordering the order moves it.
+
+        The key written on the bill line is (order reference, position), which
+        is what the receipt side builds too, so both sides agree while the order
+        keeps its order. Reordering the order later shifts every position: the
+        stored key then designates another line. Documented here so a caller
+        storing the decision stores the resolved line, not only its position.
+        """
+        if self.env.get("purchase.order") is None:
+            self.skipTest("purchase module not installed")
+        supplier = self._create_xml_issuer_supplier()
+        first, second = self._create_products_with_codes(["ORD-A-8001", "ORD-B-8002"])
+        order = self._create_confirmed_po(supplier, [first, second])
+        engine = self.env["l10n_br_fiscal.document.import.match"]
+        company = self.env.ref("base.main_company")
+
+        mock = MagicMock()
+        mock.xPed = order.name
+        mock.nItemPed = "2"
+        self.assertEqual(
+            engine.match_po_line(company, supplier, mock), order.order_line[1]
+        )
+
+        # move the second line to the top of the order
+        order.order_line[1].sequence = 1
+        order.order_line[0].sequence = 2
+        self.env.flush_all()
+
+        # the same key (position 2) now designates the other product
+        self.assertEqual(
+            engine.match_po_line(company, supplier, mock), order.order_line[0]
+        )

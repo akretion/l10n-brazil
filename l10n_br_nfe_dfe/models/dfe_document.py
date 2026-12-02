@@ -10,7 +10,7 @@ from lxml import objectify
 from lxml.etree import XMLSyntaxError
 
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 
 from ..constants.nfe_dfe import SITUACAO_NFE
 
@@ -160,6 +160,78 @@ class L10nBrFiscalDfeDocument(models.Model):
                 ).datas,
             },
         }
+
+    def action_import_selected(self):
+        """Import the selected inbox documents, stopping only for the doubtful.
+
+        A day of supplier documents is a batch, not a sequence of windows: the
+        documents whose lines resolve themselves (product known, unique origin)
+        are imported here without anyone opening a form, and the ones that need
+        a decision are left in the inbox and opened one by one at the end. The
+        screen is for the exceptions, not for the volume.
+
+        Importing a document creates the fiscal document — what the supplier
+        declared, listable and writable in the period. When the accounting
+        layer is installed the same call goes on to create the vendor bill;
+        when it is not (or when the company prefers to bill later) the document
+        stays available and its bill is created from the document itself.
+        """
+        wizard_model = self.env["l10n_br_fiscal.document.import.wizard"]
+        imported = self.browse()
+        review = self.browse()
+        for document in self:
+            complete = document._get_complete_dfe()
+            if (
+                document.fiscal_type != "nfe"
+                or document._get_import_block_reason()
+                or not complete
+                or not complete.attachment_id
+            ):
+                review |= document
+                continue
+            wizard = wizard_model.create(
+                {
+                    "file": complete.attachment_id.with_context(bin_size=False).datas,
+                    "file_name": complete.attachment_id.name,
+                }
+            )
+            wizard._onchange_file()
+            if not wizard._is_ready_for_import():
+                review |= document
+                continue
+            try:
+                with self.env.cr.savepoint():
+                    if hasattr(wizard, "action_import_and_open_move"):
+                        wizard.action_import_and_open_move()
+                    else:
+                        wizard.action_import_and_open_document()
+            except (UserError, ValidationError) as error:
+                _logger.info(
+                    "batch import of %s kept for review: %s",
+                    document.access_key,
+                    error,
+                )
+                review |= document
+                continue
+            imported |= document
+        if not review:
+            return {
+                "type": "ir.actions.client",
+                "tag": "display_notification",
+                "params": {
+                    "type": "success",
+                    "message": _("%(count)s documents imported.", count=len(imported)),
+                    "sticky": False,
+                    "next": {"type": "ir.actions.act_window_close"},
+                },
+            }
+        # the queue the operator still owns: the same inbox, on those documents
+        action = self.env["ir.actions.act_window"]._for_xml_id(
+            "l10n_br_nfe_dfe.action_nfe_dfe_document"
+        )
+        action["domain"] = [("id", "in", review.ids)]
+        action["name"] = _("Documents to review (%(count)s)", count=len(review))
+        return action
 
     def make_pdf(self):
         """Generate the DANFE PDF from the complete NF-e XML."""

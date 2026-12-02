@@ -21,6 +21,15 @@
                 >
                     <field name="move_count" widget="statinfo" string="Invoices" />
                 </button>
+                <button
+                    class="oe_stat_button"
+                    name="action_create_bill"
+                    type="object"
+                    help="Create the vendor bill of this imported document"
+                    invisible="fiscal_operation_type != 'in' or move_count != 0"
+                    icon="fa-money"
+                    string="Create Bill"
+                />
             </xpath>
             <field name="state_fiscal" position="after">
                 <field name="move_ids" invisible="1" />

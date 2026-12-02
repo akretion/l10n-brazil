@@ -349,6 +349,37 @@ class FiscalDocument(models.Model):
 
         return action
 
+    def action_create_bill(self):
+        """Create the vendor bill of an imported inbound document.
+
+        The document is what the supplier declared: it can be imported, listed
+        and written up in the period before any title to pay exists. The bill
+        is what the company decides to pay, and it is created here — by
+        purchasing or by finance, when they take the document over — instead
+        of being a side effect of reading the XML.
+
+        A fiscal document carries one bill per company; an existing one (even
+        cancelled, in which case a fresh bill is created) is never duplicated.
+        """
+        self.ensure_one()
+        if self.fiscal_operation_type != "in":
+            raise UserError(_("Only an incoming document becomes a vendor bill."))
+        bill = self.move_ids.filtered(
+            lambda move: move.move_type == "in_invoice" and move.state != "cancel"
+        )[:1]
+        if not bill:
+            bill = (
+                self.env["account.move"]
+                .with_company(self.company_id)
+                .import_fiscal_document(self, move_type="in_invoice")
+            )
+        action = self.env["ir.actions.act_window"]._for_xml_id(
+            "account.action_move_in_invoice_type"
+        )
+        action["views"] = [(self.env.ref("account.view_move_form").id, "form")]
+        action["res_id"] = bill.id
+        return action
+
     def exec_after_SITUACAO_EDOC_DENEGADA(self, old_state, new_state):
         self.ensure_one()
         models_cancel_on_deny = [MODELO_FISCAL_NFE, MODELO_FISCAL_CTE]

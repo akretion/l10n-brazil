@@ -22,6 +22,14 @@
                 decoration-info="color_status == 'blue'"
                 decoration-muted="color_status == 'muted'"
             >
+                <header>
+                    <button
+                        name="action_import_selected"
+                        type="object"
+                        string="Import Selected"
+                        help="Import every selected document that needs no decision, and keep the others for review"
+                    />
+                </header>
                 <field
                     name="color_status"
                     widget="badge"
