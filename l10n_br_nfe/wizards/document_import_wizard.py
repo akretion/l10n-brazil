@@ -114,27 +114,20 @@ class DocumentImportWizard(models.TransientModel):
         supplier_id = self._search_product_supplier_by_product_code(product.prod.cProd)
         product_id = self._match_product(product.prod)
         uom_id = self._match_uom_by_code(product.prod.uCom, product.prod.uTrib)
-        match_source = self._match_import_candidate(product.prod, product_id)
-        if match_source:
-            # the source reference is more authoritative than the generic
-            # product/UoM match: it pins the exact PO/picking line.
-            product_id = match_source.product_id
-            uom_id = match_source.uom_id
+        # the line the document refers to, when the optional match module is
+        # installed: its product and UoM are more authoritative than the
+        # generic match, and it adds its own values to the line
+        match_line = self._import_match_line(product.prod, product_id)
+        if match_line:
+            product_id = match_line.product_id
+            uom_id = match_line.uom_id
 
-        return {
+        values = {
             "product_name": product.prod.xProd,
             "product_code": product.prod.cProd,
             "ncm_xml": product.prod.NCM,
             "cfop_xml": product.prod.CFOP,
-            # the reference the document itself prints for this item: kept on
-            # the line so the wizard can compare it with the match source and
-            # the import can never replace it with a different order
-            "document_partner_order": (getattr(product.prod, "xPed", "") or "").strip(),
-            "document_partner_order_line": (
-                getattr(product.prod, "nItemPed", "") or ""
-            ).strip(),
             "product_id": product_id and product_id.id or False,
-            "match_source_id": match_source.id or False,
             "icms_percent": taxes["pICMS"],
             "icms_value": taxes["vICMS"],
             "ipi_percent": taxes["pIPI"],
@@ -151,6 +144,8 @@ class DocumentImportWizard(models.TransientModel):
             "product_supplier_id": supplier_id.id,
             "uom_conversion_factor": supplier_id.partner_uom_factor or 1,
         }
+        values.update(self._import_match_line_values(match_line, product.prod))
+        return values
 
     def _search_product_supplier_by_product_code(self, code):
         return self.env["product.supplierinfo"].search(
@@ -198,11 +193,11 @@ class DocumentImportWizard(models.TransientModel):
     def _match_product_by_purchase(self, xml_product):
         """Priority match from the referenced purchase order.
 
-        Thin wrapper over the generic ``_match_po_line`` (l10n_br_fiscal_edi)
-        returning only the product, kept for backward compatibility.
+        Delegated to the optional match module: without it nothing is
+        returned and the generic product match is used.
         """
-        po_line = self._match_po_line(xml_product)
-        return po_line.product_id if po_line else False
+        match_line = self._import_match_line(xml_product, False)
+        return match_line.product_id if match_line else False
 
     def _get_taxes_from_xml_product(self, product):
         vICMS = 0
