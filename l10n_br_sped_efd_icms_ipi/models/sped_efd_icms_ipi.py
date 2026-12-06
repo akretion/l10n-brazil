@@ -239,7 +239,7 @@ class Registro0005(models.Model):
         return {
             "FANTASIA": record.name,
             "CEP": misc.punctuation_rm(record.zip),
-            "END": record.street_name,
+            "ENDERECO": record.street_name,
             "NUM": misc.punctuation_rm(record.street_number),
             "COMPL": record.street2,
             "BAIRRO": record.district,
@@ -300,7 +300,7 @@ class Registro0100(models.Model):
             "CRC": misc.punctuation_rm(record.crc_code),
             "CNPJ": misc.punctuation_rm(record.parent_id.cnpj_cpf),
             "CEP": misc.punctuation_rm(record.zip),
-            "END": record.street_name,
+            "ENDERECO": record.street_name,
             "NUM": misc.punctuation_rm(record.street_number),
             "COMPL": record.street2,
             "BAIRRO": record.district,
@@ -333,7 +333,7 @@ class Registro0150(models.Model):
             "COD_PAIS": record.country_id.bc_code,
             "IE": misc.punctuation_rm(record.inscr_est),
             "SUFRAMA": record.l10n_br_isuf_code or "",
-            "END": record.street_name[:60] if record.street_name else "",
+            "ENDERECO": record.street_name[:60] if record.street_name else "",
             "NUM": misc.punctuation_rm(record.street_number),
             "COMPL": record.street2,
             "BAIRRO": record.district,
@@ -1354,7 +1354,7 @@ class RegistroC170(models.Model):
             "VL_IPI": record.ipi_value,
             "CST_PIS": record.pis_cst_code,
             "VL_BC_PIS": record.pis_base,
-            "ALIQ_PIS": record.pis_percent,
+            "ALIQ_PIS_PERC": record.pis_percent,
             "QUANT_BC_PIS": record.qBCProd
             if hasattr(record, "qBCProd")
             else record.fiscal_quantity,  # TODO sure?
@@ -1362,7 +1362,7 @@ class RegistroC170(models.Model):
             "VL_PIS": record.pis_value,
             "CST_COFINS": record.cofins_cst_code,
             "VL_BC_COFINS": record.cofins_base,
-            "ALIQ_COFINS": record.cofins_percent,
+            "ALIQ_COFINS_PERC": record.cofins_percent,
             "QUANT_BC_COFINS": record.qBCProd
             if hasattr(record, "qBCProd")
             else record.fiscal_quantity,  # TODO sure?
@@ -2246,7 +2246,7 @@ class RegistroC500(models.Model):
             "COD_INF": "",  # Mapped in child C595 if needed
             "VL_PIS": record.amount_pis_value or 0.0,
             "VL_COFINS": record.amount_cofins_value or 0.0,
-            "TP_LIGACAO": getattr(record, "connection_type", ""),  # MISSING FIELD
+            "TPLIGACAO": getattr(record, "connection_type", ""),  # MISSING FIELD
             "COD_GRUPO_TENSAO": getattr(
                 record, "tension_group_code", ""
             ),  # MISSING FIELD
