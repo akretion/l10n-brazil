@@ -341,19 +341,20 @@ class SpecMixin(models.AbstractModel):
         rules, their tables (init_models) and the cleanup of the ir.model.data
         of their magic fields."""
         access_data = []
+        # Odoo 20 replaces ir.model.access (and ir.rule) by ir.access: a single
+        # record per group and model, whose operation is a subset of "crud" and
+        # whose domain restricts the records it applies to.
         access_fields = [
             "id",
             "name",
             "model_id/id",
             "group_id/id",
-            "perm_read",
-            "perm_write",
-            "perm_create",
-            "perm_unlink",
+            "operation",
+            "domain",
         ]
         for name in built_model_names:
             self.env[name]._auto_fill_access_data(self.env, odoo_module, access_data)
-        self.env["ir.model.access"].load(access_fields, access_data)
+        self.env["ir.access"].load(access_fields, access_data)
         self.env.registry.init_models(
             self.env.cr, remaining_models, {"module": odoo_module}
         )
@@ -428,7 +429,7 @@ class SpecMixin(models.AbstractModel):
             model_id = f"{module_name}_spec.model_{underline_name}"
         model = env["ir.model"]._get(cls._name)
         user_access_name = f"access_{underline_name}_user"
-        if not env["ir.model.access"].search(
+        if not env["ir.access"].search(
             [
                 ("name", "in", [underline_name, user_access_name]),
                 ("model_id", "=", model.id),
@@ -440,14 +441,12 @@ class SpecMixin(models.AbstractModel):
                     user_access_name,
                     model_id,
                     user_group,
-                    "1",
-                    "0",
-                    "0",
-                    "0",
+                    "r",
+                    False,
                 ]
             )
         manager_access_name = f"access_{underline_name}_manager"
-        if not env["ir.model.access"].search(
+        if not env["ir.access"].search(
             [
                 ("name", "in", [underline_name, manager_access_name]),
                 ("model_id", "=", model.id),
@@ -459,9 +458,7 @@ class SpecMixin(models.AbstractModel):
                     manager_access_name,
                     model_id,
                     manager_group,
-                    "1",
-                    "1",
-                    "1",
-                    "1",
+                    "crud",
+                    False,
                 ]
             )
