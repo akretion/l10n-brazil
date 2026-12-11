@@ -5,6 +5,7 @@
 from ast import literal_eval
 
 from erpbrasil.base.fiscal.edoc import ChaveEdoc
+from markupsafe import escape
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
@@ -622,7 +623,7 @@ class Document(models.Model):
         body = self._spec_import_audit_html(events)
         if body:
             self.message_post(body=body)
-        return super()._spec_import_audit(events)
+        return
 
     def _spec_import_audit_html(self, events):
         """Turn the ``{model, kind, res_id}`` import events into one HTML block.
@@ -654,9 +655,12 @@ class Document(models.Model):
 
     def _spec_import_created_line(self, event):
         model = self.env.get(event["model"])
-        record = model.browse(event["res_id"]) if model else self.env["base"]
-        label = (record.display_name or "") if record else ""
-        label = label or event["model"]
+        record = model.browse(event["res_id"]) if model is not None else None
+        label = (
+            escape(record.display_name)
+            if record and record.display_name
+            else event["model"]
+        )
         return "<li>%s: %s</li>" % (
             _("Created"),
             self._spec_import_record_link(event["model"], event["res_id"], label),
@@ -664,9 +668,12 @@ class Document(models.Model):
 
     def _spec_import_placeholder_line(self, event):
         model = self.env.get(event["model"])
-        record = model.browse(event["res_id"]) if model else self.env["base"]
-        label = (record.display_name or "") if record else ""
-        label = label or event["model"]
+        record = model.browse(event["res_id"]) if model is not None else None
+        label = (
+            escape(record.display_name)
+            if record and record.display_name
+            else event["model"]
+        )
         return "<li>%s: %s</li>" % (
             _("Missing record, linked to placeholder"),
             self._spec_import_record_link(event["model"], event["res_id"], label),

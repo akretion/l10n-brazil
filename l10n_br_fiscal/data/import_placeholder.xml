@@ -13,13 +13,18 @@
             <field name="active" eval="False"/>
         </record>
 
+        <!-- The product template is created active (so the ORM creates its
+             variant), then archived: the variant stays resolvable through
+             active_test=False but the placeholder never matches a search. -->
         <record id="import_placeholder_product" model="product.template">
             <field name="name">Produto não identificado</field>
             <field name="default_code">NAO_IDENTIFICADO</field>
             <field name="type">consu</field>
-            <field name="active" eval="False"/>
             <field name="uom_id" ref="uom.product_uom_unit"/>
             <field name="uom_po_id" ref="uom.product_uom_unit"/>
+        </record>
+        <record id="import_placeholder_product" model="product.template">
+            <field name="active" eval="False"/>
         </record>
 
     </data>
