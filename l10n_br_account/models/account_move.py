@@ -786,9 +786,6 @@ class AccountMove(models.Model):
         move_form.save()
         move = self.env["account.move"].browse(move_form.id)
 
-        if fiscal_document.imported_document:
-            move._l10n_br_fiscal_import_flag_validation()
-
         invoice_line_write_vals = []
         dummy_lines_to_unlink = self.env["l10n_br_fiscal.document.line"]
 
@@ -834,5 +831,11 @@ class AccountMove(models.Model):
 
         if dummy_lines_to_unlink:
             dummy_lines_to_unlink.unlink()
+
+        # Flag the bill for a fiscal-manager review only once it is complete:
+        # the bridge module (l10n_br_account_move_tier_validation) requests the
+        # validation; requesting it earlier would block the line writes above.
+        if fiscal_document.imported_document:
+            move._l10n_br_fiscal_import_flag_validation()
 
         return move_form
