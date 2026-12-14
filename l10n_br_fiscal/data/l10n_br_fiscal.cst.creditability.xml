@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Illustrative mapping of the CSTs that presume credit by nature.
+    The full list is a data task for fiscal review (Renato). Residuals
+    (e.g. ICMS 90, PIS/COFINS 98) are simply absent -> default False.
+    A separate data file keyed by (code, tax_group) avoids rewriting
+    the 160-row l10n_br_fiscal.cst.csv.
+-->
+<odoo>
+    <record id="l10n_br_fiscal.cst_icms_00" model="l10n_br_fiscal.cst">
+        <field name="default_creditable_tax">True</field>
+    </record>
+    <record id="l10n_br_fiscal.cst_icms_10" model="l10n_br_fiscal.cst">
+        <field name="default_creditable_tax">True</field>
+    </record>
+    <record id="l10n_br_fiscal.cst_icms_20" model="l10n_br_fiscal.cst">
+        <field name="default_creditable_tax">True</field>
+    </record>
+    <record id="l10n_br_fiscal.cst_icms_70" model="l10n_br_fiscal.cst">
+        <field name="default_creditable_tax">True</field>
+    </record>
+    <record id="l10n_br_fiscal.cst_ipi_50" model="l10n_br_fiscal.cst">
+        <field name="default_creditable_tax">True</field>
+    </record>
+    <record id="l10n_br_fiscal.cst_pis_50" model="l10n_br_fiscal.cst">
+        <field name="default_creditable_tax">True</field>
+    </record>
+    <record id="l10n_br_fiscal.cst_pis_60" model="l10n_br_fiscal.cst">
+        <field name="default_creditable_tax">True</field>
+    </record>
+    <record id="l10n_br_fiscal.cst_cofins_50" model="l10n_br_fiscal.cst">
+        <field name="default_creditable_tax">True</field>
+    </record>
+    <record id="l10n_br_fiscal.cst_cofins_60" model="l10n_br_fiscal.cst">
+        <field name="default_creditable_tax">True</field>
+    </record>
+</odoo>

@@ -1,0 +1,1238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="A visual, incremental guide to net acquisition cost in Odoo l10n-brazil, before and after the 2027 IBS/CBS reform, with Jung, Grings and Niled cases.">
+  <title>Custo líquido de aquisição — from French VAT intuition to IBS/CBS</title>
+  <style>
+    :root {
+      --ink: #14213d;
+      --muted: #5d6b82;
+      --paper: #f5f7fb;
+      --surface: #ffffff;
+      --line: #dfe5ee;
+      --blue: #246bfd;
+      --blue-dark: #174da8;
+      --blue-soft: #eaf1ff;
+      --green: #12805c;
+      --green-dark: #0a6245;
+      --green-soft: #e7f7f0;
+      --amber: #b75d09;
+      --amber-dark: #8e4300;
+      --amber-soft: #fff3df;
+      --red: #b63b45;
+      --red-soft: #fff0f1;
+      --violet: #6554c0;
+      --violet-soft: #f0edff;
+      --shadow: 0 12px 36px rgba(20, 33, 61, .08);
+      --radius: 20px;
+      --max: 1180px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 96px; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 8% 2%, rgba(36,107,253,.09), transparent 25rem),
+        var(--paper);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 16px;
+      line-height: 1.58;
+    }
+    a { color: inherit; }
+    button { font: inherit; }
+    code, .mono {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+    code {
+      padding: .12em .36em;
+      border-radius: 5px;
+      color: var(--blue-dark);
+      background: var(--blue-soft);
+      font-size: .9em;
+      overflow-wrap: anywhere;
+    }
+    strong { font-weight: 750; }
+    .wrap { width: min(var(--max), calc(100% - 40px)); margin-inline: auto; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+    }
+
+    #progress {
+      position: fixed; inset: 0 auto auto 0; z-index: 100;
+      width: 0; height: 4px; background: var(--blue);
+      box-shadow: 0 0 12px rgba(36,107,253,.45);
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: 68px 0 50px;
+      color: #fff;
+      background: #102445;
+    }
+    .hero::before, .hero::after {
+      content: ""; position: absolute; border-radius: 999px; pointer-events: none;
+    }
+    .hero::before {
+      width: 560px; height: 560px; right: -160px; top: -310px;
+      border: 90px solid rgba(63,211,158,.11);
+    }
+    .hero::after {
+      width: 420px; height: 420px; left: 46%; bottom: -350px;
+      border: 70px solid rgba(75,137,255,.15);
+    }
+    .hero .wrap { position: relative; z-index: 1; }
+    .eyebrow, .kicker {
+      display: flex; align-items: center; gap: 9px;
+      margin: 0 0 12px; font-size: .75rem; font-weight: 800;
+      letter-spacing: .13em; text-transform: uppercase;
+    }
+    .eyebrow { color: #bad1fa; }
+    .eyebrow::before, .kicker::before {
+      content: ""; width: 26px; height: 3px; border-radius: 9px; background: currentColor;
+    }
+    h1 {
+      max-width: 920px; margin: 0;
+      font-size: clamp(2.3rem, 6vw, 4.75rem); line-height: 1.02;
+      letter-spacing: -.055em; font-weight: 820;
+    }
+    h1 span { color: #72e4ba; }
+    .hero-lead {
+      max-width: 800px; margin: 24px 0 0; color: #d4e0f1;
+      font-size: clamp(1.05rem, 2vw, 1.3rem); line-height: 1.55;
+    }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+    .hero-chip {
+      padding: 7px 12px; border: 1px solid rgba(255,255,255,.18);
+      border-radius: 999px; color: #dce8f8; background: rgba(255,255,255,.06);
+      font-size: .82rem; font-weight: 650;
+    }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+    .button {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 43px; padding: 9px 16px; border: 0; border-radius: 10px;
+      text-decoration: none; cursor: pointer; font-weight: 750; font-size: .9rem;
+    }
+    .button-primary { color: #0c2c22; background: #72e4ba; }
+    .button-primary:hover { background: #91edca; }
+    .button-ghost { color: #fff; background: transparent; border: 1px solid rgba(255,255,255,.3); }
+    .button-ghost:hover { background: rgba(255,255,255,.08); }
+
+    .topnav {
+      position: sticky; top: 0; z-index: 50;
+      border-bottom: 1px solid var(--line); background: rgba(255,255,255,.96);
+      box-shadow: 0 4px 18px rgba(20,33,61,.04);
+      backdrop-filter: blur(12px);
+    }
+    .nav-scroll {
+      display: flex; align-items: center; gap: 4px; overflow-x: auto;
+      min-height: 62px; scrollbar-width: none;
+    }
+    .nav-scroll::-webkit-scrollbar { display: none; }
+    .nav-brand {
+      flex: 0 0 auto; margin-right: 12px; color: var(--blue-dark);
+      font-weight: 850; font-size: .82rem; letter-spacing: -.01em; text-decoration: none;
+    }
+    .topnav a.nav-link {
+      flex: 0 0 auto; padding: 8px 10px; border-radius: 8px;
+      color: var(--muted); text-decoration: none; font-size: .78rem; font-weight: 700;
+      white-space: nowrap;
+    }
+    .topnav a.nav-link:hover { color: var(--blue-dark); background: var(--blue-soft); }
+    .topnav a.nav-link.active { color: #fff; background: var(--blue); }
+
+    main { padding: 28px 0 70px; }
+    .legend {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 18px;
+      margin-bottom: 30px; padding: 14px 18px; border: 1px solid var(--line);
+      border-radius: 14px; background: var(--surface); box-shadow: 0 4px 14px rgba(20,33,61,.03);
+    }
+    .legend-title { grid-column: 1 / -1; margin-right: 4px; font-size: .76rem; font-weight: 850; letter-spacing: .08em; text-transform: uppercase; }
+    .legend-item { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: .84rem; font-weight: 650; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
+    .dot.green { background: var(--green); }
+    .dot.amber { background: var(--amber); }
+    .dot.blue { background: var(--blue); }
+
+    section {
+      margin: 0 0 34px; padding: clamp(24px, 4vw, 44px);
+      border: 1px solid var(--line); border-radius: var(--radius);
+      background: var(--surface); box-shadow: var(--shadow);
+    }
+    .section-head { max-width: 920px; margin-bottom: 28px; }
+    .kicker { color: var(--blue); }
+    h2 {
+      margin: 0; font-size: clamp(1.65rem, 3.5vw, 2.55rem);
+      line-height: 1.12; letter-spacing: -.035em;
+    }
+    h3 { margin: 0 0 10px; font-size: 1.2rem; line-height: 1.25; letter-spacing: -.018em; }
+    h4 { margin: 0 0 8px; font-size: .98rem; }
+    p { margin: 0 0 14px; }
+    .lead { margin: 12px 0 0; color: var(--muted); font-size: 1.04rem; }
+    .small { color: var(--muted); font-size: .83rem; }
+    .tiny { color: var(--muted); font-size: .75rem; }
+    .no-margin { margin: 0; }
+    .mt { margin-top: 24px; }
+    .mt-sm { margin-top: 14px; }
+    .muted { color: var(--muted); }
+    .green-text { color: var(--green-dark); }
+    .amber-text { color: var(--amber-dark); }
+    .blue-text { color: var(--blue-dark); }
+
+    .grid-2, .grid-3, .grid-4 { display: grid; gap: 18px; }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .card {
+      min-width: 0; padding: 20px; border: 1px solid var(--line);
+      border-radius: 15px; background: #fff;
+    }
+    .card.soft-blue { border-color: #cddcff; background: var(--blue-soft); }
+    .card.soft-green { border-color: #bfe7d6; background: var(--green-soft); }
+    .card.soft-amber { border-color: #f0d5aa; background: var(--amber-soft); }
+    .card.soft-red { border-color: #f0c8cc; background: var(--red-soft); }
+    .card.soft-violet { border-color: #d8d0fa; background: var(--violet-soft); }
+    .card p:last-child { margin-bottom: 0; }
+    .icon {
+      display: inline-grid; place-items: center; width: 38px; height: 38px;
+      margin-bottom: 12px; border-radius: 11px; font-size: 1.1rem; font-weight: 850;
+    }
+    .icon.blue { color: var(--blue-dark); background: var(--blue-soft); }
+    .icon.green { color: var(--green-dark); background: var(--green-soft); }
+    .icon.amber { color: var(--amber-dark); background: var(--amber-soft); }
+
+    .callout {
+      display: grid; grid-template-columns: auto 1fr; gap: 13px; align-items: start;
+      margin-top: 20px; padding: 17px 18px; border-left: 4px solid var(--blue);
+      border-radius: 0 12px 12px 0; background: var(--blue-soft);
+    }
+    .callout.green { border-left-color: var(--green); background: var(--green-soft); }
+    .callout.amber { border-left-color: var(--amber); background: var(--amber-soft); }
+    .callout.red { border-left-color: var(--red); background: var(--red-soft); }
+    .callout-mark { font-size: 1.25rem; line-height: 1.35; }
+    .callout p:last-child { margin-bottom: 0; }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px; margin: 2px 4px 2px 0;
+      padding: 4px 9px; border-radius: 999px; font-size: .74rem; font-weight: 800;
+      line-height: 1.4; white-space: nowrap;
+    }
+    .pill.green { color: var(--green-dark); background: var(--green-soft); }
+    .pill.amber { color: var(--amber-dark); background: var(--amber-soft); }
+    .pill.blue { color: var(--blue-dark); background: var(--blue-soft); }
+    .pill.red { color: var(--red); background: var(--red-soft); }
+    .pill.violet { color: var(--violet); background: var(--violet-soft); }
+    .pill.gray { color: var(--muted); background: #edf0f5; }
+
+    .flow { display: flex; align-items: stretch; gap: 12px; }
+    .flow-node {
+      flex: 1; display: grid; align-content: center; min-width: 0; padding: 18px;
+      border: 1px solid var(--line); border-radius: 14px; background: #fff; text-align: center;
+    }
+    .flow-node strong { display: block; }
+    .flow-node span { display: block; margin-top: 4px; color: var(--muted); font-size: .8rem; }
+    .flow-node.credit { border-color: #a9ddc8; background: var(--green-soft); }
+    .flow-node.cost { border-color: #ebc98f; background: var(--amber-soft); }
+    .flow-node.fiscal { border-color: #c6d7ff; background: var(--blue-soft); }
+    .flow-arrow { align-self: center; color: var(--blue); font-size: 1.55rem; font-weight: 800; flex: 0 0 auto; }
+
+    .equation {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px;
+      padding: 24px; border: 1px solid #c7d7fb; border-radius: 16px;
+      background: #f7faff; text-align: center;
+    }
+    .equation .term { padding: 9px 12px; border-radius: 9px; font-weight: 800; }
+    .equation .operator { color: var(--muted); font-size: 1.4rem; font-weight: 500; }
+    .equation .neutral { color: var(--blue-dark); background: var(--blue-soft); }
+    .equation .subtract { color: var(--green-dark); background: var(--green-soft); }
+    .equation .add { color: var(--amber-dark); background: var(--amber-soft); }
+    .formula-code {
+      margin: 18px 0 0; padding: 18px 20px; overflow-x: auto; border-radius: 12px;
+      color: #e9f1ff; background: #12233f; font-size: clamp(.76rem, 2vw, .98rem);
+      line-height: 1.7; white-space: nowrap;
+    }
+    .formula-code .green { color: #72e4ba; }
+    .formula-code .amber { color: #ffc477; }
+    .formula-code .blue { color: #91b7ff; }
+
+    .table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 13px; }
+    table { width: 100%; border-collapse: collapse; font-size: .86rem; background: #fff; }
+    th, td { padding: 12px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--muted); background: #f7f9fc; font-size: .72rem; letter-spacing: .05em; text-transform: uppercase; }
+    tbody tr:last-child td { border-bottom: 0; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    tr.total td { border-top: 2px solid var(--ink); background: #f8fafc; font-weight: 850; }
+    tr.net td { color: var(--amber-dark); background: var(--amber-soft); font-weight: 850; }
+    .table-label { font-weight: 750; }
+
+    .waterfall { padding: 22px; border: 1px solid var(--line); border-radius: 15px; background: #fbfcfe; }
+    .waterfall-title { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 18px; }
+    .waterfall-title strong { font-size: .94rem; }
+    .bar-row { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 12px; align-items: center; margin: 13px 0; }
+    .bar-label { color: var(--muted); font-size: .76rem; font-weight: 750; }
+    .bar-track { min-width: 0; }
+    .bar {
+      display: flex; min-height: 48px; overflow: hidden; border-radius: 9px;
+      color: #fff; box-shadow: inset 0 0 0 1px rgba(20,33,61,.08);
+    }
+    .bar > span {
+      display: flex; align-items: center; justify-content: center; min-width: 0;
+      padding: 8px; text-align: center; font-size: .72rem; font-weight: 850; line-height: 1.25;
+    }
+    .bar .cost { background: var(--amber); }
+    .bar .credit { background: var(--green); }
+    .bar .fiscal { background: var(--blue); }
+    .bar .ii { background: var(--red); }
+    .bar .charges { background: #9c4f00; }
+    .bar-net { border: 2px solid var(--amber); background: var(--amber-soft); }
+    .bar-net > span { color: var(--amber-dark); }
+    .waterfall-arrow { margin: 1px 0 1px 142px; color: var(--green); font-size: .8rem; font-weight: 800; }
+    .bar-caption { display: flex; flex-wrap: wrap; gap: 7px 14px; margin-top: 12px; color: var(--muted); font-size: .74rem; }
+    .bar-caption span { display: inline-flex; align-items: center; gap: 5px; }
+    .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+
+    .tax-card { position: relative; overflow: hidden; }
+    .tax-card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--blue); }
+    .tax-card .tax-name { color: var(--blue-dark); font-size: 1.25rem; font-weight: 850; }
+    .tax-card .tax-type { margin: 2px 0 10px; color: var(--muted); font-size: .76rem; font-weight: 750; text-transform: uppercase; letter-spacing: .06em; }
+
+    .timeline { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 24px; }
+    .time-item { position: relative; padding: 24px 14px 0 0; }
+    .time-item::before { content: ""; position: absolute; top: 7px; left: 0; right: 0; height: 3px; background: #cdd9ee; }
+    .time-item::after { content: ""; position: absolute; top: 1px; left: 0; width: 15px; height: 15px; border-radius: 50%; background: var(--blue); }
+    .time-item:last-child::before { right: 14px; }
+    .time-year { color: var(--blue-dark); font-size: .86rem; font-weight: 850; }
+    .time-item p { margin: 5px 14px 0 0; color: var(--muted); font-size: .76rem; line-height: 1.45; }
+
+    .gates { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 12px; align-items: center; }
+    .gate { height: 100%; padding: 20px; border: 1px solid #c8d8fb; border-radius: 15px; background: #f8faff; }
+    .gate-number { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-bottom: 10px; border-radius: 50%; color: #fff; background: var(--blue); font-size: .8rem; font-weight: 850; }
+    .gate p { color: var(--muted); font-size: .82rem; }
+    .and { color: var(--blue); font-size: .75rem; font-weight: 900; letter-spacing: .08em; }
+    .result-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+    .result { padding: 14px 18px; border-radius: 12px; text-align: center; font-weight: 850; }
+    .result.credit { color: var(--green-dark); background: var(--green-soft); border: 1px solid #b7e0cf; }
+    .result.cost { color: var(--amber-dark); background: var(--amber-soft); border: 1px solid #ebcd9e; }
+
+    .side { position: relative; padding: 24px; border-radius: 17px; }
+    .side.subtract { border: 1px solid #afe0cb; background: var(--green-soft); }
+    .side.add { border: 1px solid #edcd9c; background: var(--amber-soft); }
+    .side-tag { display: inline-block; margin-bottom: 10px; font-size: 1.6rem; font-weight: 900; letter-spacing: -.04em; }
+    .side.subtract .side-tag { color: var(--green-dark); }
+    .side.add .side-tag { color: var(--amber-dark); }
+    .clean-list { margin: 12px 0 0; padding: 0; list-style: none; }
+    .clean-list li { position: relative; margin: 9px 0; padding-left: 21px; }
+    .clean-list li::before { content: "→"; position: absolute; left: 0; color: var(--blue); font-weight: 850; }
+    .side.subtract .clean-list li::before { content: "−"; color: var(--green); }
+    .side.add .clean-list li::before { content: "+"; color: var(--amber); }
+    .check-list { margin: 10px 0 0; padding: 0; list-style: none; }
+    .check-list li { position: relative; margin: 9px 0; padding-left: 25px; }
+    .check-list li::before { content: "✓"; position: absolute; left: 0; color: var(--green); font-weight: 900; }
+
+    .steps { counter-reset: steps; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
+    .step { position: relative; min-height: 140px; padding: 42px 17px 17px; border: 1px solid var(--line); border-radius: 13px; background: #fff; }
+    .step::before {
+      counter-increment: steps; content: counter(steps); position: absolute; top: 13px; left: 17px;
+      display: grid; place-items: center; width: 23px; height: 23px; border-radius: 50%;
+      color: #fff; background: var(--blue); font-size: .7rem; font-weight: 850;
+    }
+    .step strong { display: block; margin-bottom: 5px; font-size: .88rem; }
+    .step p { margin: 0; color: var(--muted); font-size: .77rem; }
+
+    .module-core { border: 2px solid var(--blue); background: var(--blue-soft); }
+    .module-extra { border-style: dashed; }
+    .module-size { float: right; color: var(--muted); font-size: .68rem; font-weight: 800; }
+    .dependency-map {
+      display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 14px; align-items: center;
+      padding: 22px; border: 1px solid var(--line); border-radius: 15px; background: #f8fafc;
+    }
+    .dependency-center { padding: 22px; border: 2px solid var(--blue); border-radius: 14px; background: #fff; text-align: center; }
+    .dependency-branch { display: grid; gap: 10px; }
+    .dependency-item { padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: .78rem; }
+    .dependency-item strong { display: block; font-size: .82rem; }
+    .dependency-label { margin-bottom: 8px; color: var(--muted); font-size: .69rem; font-weight: 850; text-align: center; text-transform: uppercase; letter-spacing: .07em; }
+
+    .settlement { padding: 20px; border: 1px solid var(--line); border-radius: 15px; }
+    .settlement.now { background: #f8faff; }
+    .settlement.after { background: #f4fbf8; border-color: #bce2d1; }
+    .settlement-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 16px; }
+    .money-flow { display: grid; gap: 9px; }
+    .money-line { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; padding: 10px; border-radius: 10px; background: #fff; }
+    .money-line .party { font-size: .77rem; font-weight: 800; }
+    .money-line .party:last-child { text-align: right; }
+    .money-line .transfer { color: var(--blue-dark); font-size: .7rem; font-weight: 800; text-align: center; }
+    .money-line.credit .transfer { color: var(--green-dark); }
+    .legal-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
+    .customer-nav { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; }
+    .customer-card { position: relative; display: block; padding: 22px; border: 1px solid var(--line); border-radius: 15px; text-decoration: none; background: #fff; }
+    .customer-card:hover { border-color: var(--blue); box-shadow: 0 8px 20px rgba(36,107,253,.09); }
+    .customer-card .customer-letter { display: inline-grid; place-items: center; width: 42px; height: 42px; margin-bottom: 12px; border-radius: 12px; color: #fff; background: var(--blue); font-size: 1.2rem; font-weight: 900; }
+    .customer-card p { margin: 0; color: var(--muted); font-size: .82rem; }
+    .customer-card .go { display: block; margin-top: 13px; color: var(--blue-dark); font-size: .75rem; font-weight: 850; }
+    .customer { margin-top: 30px; padding-top: 30px; border-top: 2px solid var(--line); scroll-margin-top: 90px; }
+    .customer-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; align-items: start; margin-bottom: 20px; }
+    .customer-title { display: flex; gap: 13px; align-items: center; }
+    .customer-logo { display: grid; place-items: center; flex: 0 0 auto; width: 52px; height: 52px; border-radius: 14px; color: #fff; background: var(--blue); font-size: 1.4rem; font-weight: 900; }
+    .customer-title h3 { margin: 0; font-size: 1.6rem; }
+    .customer-title p { margin: 3px 0 0; color: var(--muted); font-size: .82rem; }
+    .evidence { padding: 18px; border-radius: 13px; background: #f7f9fc; border: 1px solid var(--line); }
+    .evidence-title { margin-bottom: 10px; color: var(--muted); font-size: .69rem; font-weight: 850; letter-spacing: .08em; text-transform: uppercase; }
+    .fact-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
+    .fact { padding: 12px; border-radius: 10px; background: #fff; border: 1px solid var(--line); }
+    .fact strong { display: block; color: var(--blue-dark); font-size: .9rem; }
+    .fact span { display: block; margin-top: 3px; color: var(--muted); font-size: .72rem; line-height: 1.4; }
+    .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 20px; }
+    .compare { overflow: hidden; border: 1px solid var(--line); border-radius: 15px; }
+    .compare-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 18px; }
+    .compare.now .compare-head { color: var(--blue-dark); background: var(--blue-soft); }
+    .compare.after .compare-head { color: var(--green-dark); background: var(--green-soft); }
+    .compare-head strong { font-size: .85rem; letter-spacing: .04em; text-transform: uppercase; }
+    .compare-body { padding: 20px; }
+    .compare-body ul { margin: 0; padding-left: 20px; }
+    .compare-body li { margin: 9px 0; }
+    .compare-body li::marker { color: var(--blue); }
+    .compare.after .compare-body li::marker { color: var(--green); }
+    .example-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 24px 0 12px; }
+    .example-banner h4 { margin: 0; font-size: 1rem; }
+    .example-tag { color: var(--violet); background: var(--violet-soft); }
+
+    .takeaway { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; padding: 20px; border-radius: 14px; background: #12233f; color: #fff; }
+    .takeaway-number { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid rgba(255,255,255,.2); border-radius: 50%; color: #72e4ba; font-weight: 900; }
+    .takeaway p { margin: 3px 0 0; color: #cdd9ea; font-size: .83rem; }
+
+    .glossary { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
+    .glossary-item { padding: 15px; border: 1px solid var(--line); border-radius: 12px; }
+    .glossary-item dt { color: var(--blue-dark); font-weight: 850; }
+    .glossary-item dd { margin: 5px 0 0; color: var(--muted); font-size: .8rem; }
+    .sources { margin: 20px 0 0; padding: 0; list-style: none; }
+    .sources li { margin: 9px 0; padding-left: 18px; position: relative; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
+    .sources li::before { content: "•"; position: absolute; left: 0; color: var(--blue); }
+    .sources code { font-size: .76rem; }
+
+    footer { padding: 28px 0 40px; color: var(--muted); font-size: .78rem; }
+    .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; border-top: 1px solid var(--line); padding-top: 20px; }
+    #back-to-top {
+      position: fixed; right: 20px; bottom: 20px; z-index: 40; width: 44px; height: 44px;
+      border: 1px solid var(--line); border-radius: 50%; color: #fff; background: var(--blue);
+      box-shadow: var(--shadow); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .2s;
+    }
+    #back-to-top.visible { opacity: 1; pointer-events: auto; }
+
+    @media (max-width: 960px) {
+      .topnav::after {
+        content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 42px;
+        background: linear-gradient(90deg, rgba(255,255,255,0), #fff); pointer-events: none;
+      }
+      .grid-4 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+      .grid-3, .steps, .customer-nav, .glossary { grid-template-columns: repeat(2, minmax(0,1fr)); }
+      .fact-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+      .timeline { grid-template-columns: 1fr; margin-left: 6px; }
+      .time-item { padding: 0 0 20px 28px; }
+      .time-item::before { top: 0; bottom: 0; left: 7px; right: auto; width: 3px; height: auto; }
+      .time-item::after { top: 3px; left: 0; }
+      .time-item:last-child::before { right: auto; }
+      .dependency-map { grid-template-columns: 1fr; }
+      .dependency-branch { grid-template-columns: repeat(2, minmax(0,1fr)); }
+      .gates { grid-template-columns: 1fr; }
+      .and { text-align: center; }
+    }
+    @media (max-width: 720px) {
+      .wrap { width: min(100% - 24px, var(--max)); }
+      .hero { padding: 46px 0 38px; }
+      .hero-actions .button { flex: 1; }
+      .topnav .nav-brand { display: none; }
+      main { padding-top: 18px; }
+      section { padding: 22px 17px; border-radius: 16px; }
+      .grid-2, .grid-3, .grid-4, .compare-grid, .customer-nav, .glossary { grid-template-columns: 1fr; }
+      .legend { grid-template-columns: 1fr; }
+      .gates { grid-template-columns: 1fr; }
+      .and { text-align: center; }
+      .flow { flex-direction: column; }
+      .flow-arrow { transform: rotate(90deg); }
+      .steps { grid-template-columns: 1fr; }
+      .step { min-height: 0; }
+      .bar-row { grid-template-columns: 1fr; gap: 5px; }
+      .waterfall-arrow { margin-left: 0; }
+      .bar { min-height: 54px; }
+      .bar > span { font-size: .66rem; padding: 6px 4px; }
+      #customer-niled .waterfall .bar .ii,
+      #customer-niled .waterfall .bar .charges { padding-inline: 0; font-size: 0; }
+      .dependency-branch { grid-template-columns: 1fr; }
+      .money-line { grid-template-columns: 1fr; text-align: center; }
+      .money-line .party:last-child { text-align: center; }
+      th, td { padding: 10px; }
+      .result-strip { grid-template-columns: 1fr; }
+    }
+    @media print {
+      :root { --paper: #fff; --shadow: none; }
+      body { background: #fff; font-size: 11px; }
+      .hero { padding: 28px 0; color: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      h1 { font-size: 36px; }
+      .topnav, .hero-actions, #progress, #back-to-top { display: none !important; }
+      .wrap { width: 100%; }
+      main { padding: 14px 0; }
+      section { break-inside: avoid; margin-bottom: 14px; padding: 20px; box-shadow: none; }
+      .customer { break-before: page; }
+      .card, .waterfall, .compare, .side, .evidence { break-inside: avoid; }
+      .card, .side, .compare-head, .bar > span, .pill, .callout, .takeaway { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      a { text-decoration: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="progress" aria-hidden="true"></div>
+
+  <header class="hero" id="top">
+    <div class="wrap">
+      <p class="eyebrow">l10n-brazil · Odoo 18 · design proposal + POC</p>
+      <h1>Custo líquido de aquisição:<br><span>invoice total is not stock cost.</span></h1>
+      <p class="hero-lead">A visual path from French VAT intuition to the Brazilian net-cost engine — and the same acquisition at Jung, Grings and Niled, before and after IBS/CBS.</p>
+      <div class="hero-meta" aria-label="Presentation scope">
+        <span class="hero-chip">For Raphaël Valyi · Akretion</span>
+        <span class="hero-chip">Legacy: ICMS · IPI · PIS/COFINS</span>
+        <span class="hero-chip">Reform: IBS · CBS · IS</span>
+        <span class="hero-chip">Measured customer profiles · 12 Dec 2026</span>
+      </div>
+      <div class="hero-actions">
+        <a class="button button-primary" href="#vat-anchor">Start with the VAT analogy ↓</a>
+        <a class="button button-ghost" href="#customers">Jump to the three customers</a>
+        <button class="button button-ghost" type="button" id="print-button">Print / save PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Table of contents">
+    <div class="wrap nav-scroll">
+      <a class="nav-link" href="#vat-anchor">A · VAT anchor</a>
+      <a class="nav-link" href="#brazil-today">B · Brazil today</a>
+      <a class="nav-link" href="#reform-2027">C · IBS/CBS</a>
+      <a class="nav-link" href="#net-cost-formula">D · Formula</a>
+      <a class="nav-link" href="#creditability-resolver">E · Three gates</a>
+      <a class="nav-link" href="#subtract-add-architecture">F · Subtract + add</a>
+      <a class="nav-link" href="#split-payment">G · Split payment</a>
+      <a class="nav-link" href="#customers">H · Customers</a>
+      <a class="nav-link" href="#glossary-sources">Glossary + sources</a>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <aside class="legend" aria-label="Color legend">
+      <span class="legend-title">Read the colors</span>
+      <span class="legend-item"><i class="dot green"></i> GREEN = recoverable tax / credit / leaves cost</span>
+      <span class="legend-item"><i class="dot amber"></i> AMBER–RED = non-recoverable / enters cost</span>
+      <span class="legend-item"><i class="dot blue"></i> BLUE = neutral fiscal document, flow or rule</span>
+    </aside>
+
+    <section id="vat-anchor" data-title="A · The French VAT anchor">
+      <div class="section-head">
+        <p class="kicker">A · Start with what you already know</p>
+        <h2>The French VAT analogy is the whole mental model.</h2>
+        <p class="lead">A company may pay the supplier a gross amount, but recoverable input VAT is not the economic cost of what it bought. It is a right against the tax authority. Only the non-recoverable remainder belongs in acquisition cost.</p>
+      </div>
+
+      <div class="flow" role="img" aria-label="A gross supplier invoice splits into recoverable input VAT and net acquisition cost">
+        <div class="flow-node fiscal">
+          <strong>Gross supplier invoice</strong>
+          <span>goods / services + highlighted VAT</span>
+        </div>
+        <div class="flow-arrow">=</div>
+        <div class="flow-node credit">
+          <strong>Recoverable input VAT</strong>
+          <span>tax asset · credit · not inventory cost</span>
+        </div>
+        <div class="flow-arrow">+</div>
+        <div class="flow-node cost">
+          <strong>Net acquisition cost</strong>
+          <span>the economic cost that enters inventory</span>
+        </div>
+      </div>
+
+      <div class="equation mt" aria-label="Gross invoice minus recoverable VAT equals net acquisition cost">
+        <span class="term neutral">Gross invoice</span><span class="operator">−</span>
+        <span class="term subtract">recoverable VAT</span><span class="operator">=</span>
+        <span class="term add">custo líquido (net cost)</span>
+      </div>
+
+      <div class="grid-3 mt">
+        <div class="card soft-blue">
+          <span class="icon blue">1</span>
+          <h3>Cash outlay ≠ cost</h3>
+          <p class="small">The supplier can receive the gross amount while inventory is recognized at the net amount. Payment and valuation answer different questions.</p>
+        </div>
+        <div class="card soft-green">
+          <span class="icon green">2</span>
+          <h3>Credit ≠ discount</h3>
+          <p class="small">The supplier did not reduce the price. The buyer holds a fiscal credit that offsets output tax; its accounting home is a tax account.</p>
+        </div>
+        <div class="card soft-amber">
+          <span class="icon amber">3</span>
+          <h3>No credit → real cost</h3>
+          <p class="small">If the buyer cannot recover a tax or charge, there is nothing to subtract. That amount remains in the acquisition cost.</p>
+        </div>
+      </div>
+
+      <div class="callout green">
+        <span class="callout-mark">◎</span>
+        <p><strong>Keep this picture.</strong> ICMS/IPI/PIS/COFINS today, and IBS/CBS after the reform, change the tax names and the eligibility rules. They do not change the economic split.</p>
+      </div>
+    </section>
+
+    <section id="brazil-today" data-title="B · Brazil before 2027">
+      <div class="section-head">
+        <p class="kicker">B · Brazil before 2027</p>
+        <h2>Several taxes, one familiar question: which ones come back?</h2>
+        <p class="lead">On a qualifying industrial purchase by a Lucro Real company, ICMS, IPI and PIS/COFINS can all be recoverable. The invoice total therefore overstates stock cost unless those credits are removed.</p>
+      </div>
+
+      <div class="grid-4">
+        <div class="card tax-card">
+          <div class="tax-name">ICMS</div>
+          <div class="tax-type">State · goods and specified services</div>
+          <p class="small">A VAT-like, non-cumulative tax: input credits offset output debits. The buyer's regime, CFOP destination and entry CST decide whether an input credit exists.</p>
+          <span class="pill green">potentially creditable</span>
+        </div>
+        <div class="card tax-card">
+          <div class="tax-name">IPI</div>
+          <div class="tax-type">Federal · industrialized goods</div>
+          <p class="small">An excise on industrialized products. Industry or an equiparado buyer with the right operation can credit input IPI against output IPI.</p>
+          <span class="pill green">creditable for industry / equiparado</span>
+        </div>
+        <div class="card tax-card">
+          <div class="tax-name">PIS / COFINS</div>
+          <div class="tax-type">Federal · social contributions</div>
+          <p class="small">They can be cumulative or non-cumulative. Under the non-cumulative regime typical of these Lucro Real operative companies, eligible inputs generate credits.</p>
+          <span class="pill green">CST 01 / 50 commonly credit</span>
+        </div>
+        <div class="card tax-card">
+          <div class="tax-name">ICMS-ST</div>
+          <div class="tax-type"> substituição tributária · special case</div>
+          <p class="small">With CST 60, ICMS was already collected through substitution. The buyer has no new ICMS input credit on that amount; ST remains in cost.</p>
+          <span class="pill amber">CST 60 → cost</span>
+        </div>
+      </div>
+
+      <h3 class="mt">The buyer's regime sets the first boundary — not the final answer</h3>
+      <div class="table-scroll mt-sm">
+        <table>
+          <thead><tr><th>Buyer profile</th><th>Typical legacy treatment</th><th>What stock valuation should do</th></tr></thead>
+          <tbody>
+            <tr><td class="table-label">Lucro Real industry</td><td><span class="pill green">ICMS</span><span class="pill green">IPI</span><span class="pill green">PIS/COFINS</span><br><span class="small">when regime + CFOP + CST all allow</span></td><td>Subtract each eligible tax, line by line. This is where gross valuation can materially overstate stock.</td></tr>
+            <tr><td class="table-label">Lucro Presumido commerce / industry</td><td><span class="pill green">ICMS / IPI where eligible</span><span class="pill amber">PIS/COFINS generally cumulative</span></td><td>Subtract only the credits that actually exist; do not infer PIS/COFINS credit from “Normal” alone.</td></tr>
+            <tr><td class="table-label">Simples Nacional</td><td><span class="pill amber">almost no legacy input credits</span></td><td>Gross valuation is usually already close to the answer. The net-cost engine is opt-in.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout amber">
+        <span class="callout-mark">!</span>
+        <p><strong>“Lucro Real credits everything” is a starting rule, not a shortcut.</strong> CST 60 (ST), CST 41 (non-taxed), deferred or residual CSTs, own-use destinations and missing entry data can close the credit. Section E makes that decision explicit.</p>
+      </div>
+    </section>
+
+    <section id="reform-2027" data-title="C · Brazil 2027+ — the dual VAT">
+      <div class="section-head">
+        <p class="kicker">C · Brazil 2027+ · LC 214/2025</p>
+        <h2>IBS + CBS ≈ a dual VAT. Your French VAT intuition transfers almost 1:1.</h2>
+        <p class="lead">CBS is the federal VAT; IBS is the state + municipal VAT. Together they replace the fragmented consumption-tax architecture of PIS/COFINS, ICMS and IPI with broad, non-cumulative taxation of goods and services. IS is a separate selective tax on harmful goods such as cigarettes and alcohol.</p>
+      </div>
+
+      <div class="flow" role="img" aria-label="Legacy ICMS IPI PIS COFINS flow into the dual VAT CBS and IBS, with IS separate">
+        <div class="flow-node fiscal">
+          <strong>Legacy consumption taxes</strong>
+          <span>ICMS · IPI · PIS/COFINS</span>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node fiscal">
+          <strong>CBS · federal</strong>
+          <span>input credit − output debit</span>
+        </div>
+        <div class="flow-arrow">+</div>
+        <div class="flow-node fiscal">
+          <strong>IBS · states + municipalities</strong>
+          <span>same broad goods + services logic</span>
+        </div>
+      </div>
+      <p class="small mt-sm no-margin"><span class="pill violet">IS · Imposto Seletivo</span> is an additional, separate selective tax — not part of the ordinary IBS/CBS dual-VAT credit calculation in this design.</p>
+
+      <div class="grid-4 mt">
+        <div class="card soft-green"><h3>Fully non-cumulative</h3><p class="small">Eligible input IBS/CBS generate credits against output IBS/CBS. Tax does not become a permanent layer in each resale price.</p></div>
+        <div class="card soft-blue"><h3>One broad base</h3><p class="small">Goods and services follow the same dual-VAT logic, reducing the old goods-versus-services fragmentation.</p></div>
+        <div class="card soft-green"><h3>No tax-on-tax</h3><p class="small">The reform is designed around taxation of value added, rather than cascading legacy taxes inside each other's bases.</p></div>
+        <div class="card soft-amber"><h3>Eligibility still matters</h3><p class="small">Non-cumulative does not mean universal. The buyer regime, destination and IBS/CBS CST + cClassTrib still decide creditability.</p></div>
+      </div>
+
+      <div class="callout green">
+        <span class="callout-mark">↔</span>
+        <p><strong>The VAT-native shortcut:</strong> think “federal deductible VAT” for CBS and “state/municipal deductible VAT” for IBS. The net-cost engine subtracts both when creditable, exactly as the French analogy predicts.</p>
+      </div>
+
+      <h3 class="mt">A transition, not a big-bang switch</h3>
+      <div class="timeline" aria-label="Tax reform transition timeline">
+        <div class="time-item"><span class="time-year">2026</span><p>Preparation and test year. Rates and fiscal integrations are validated; do not hardcode a test rate as a permanent rule.</p></div>
+        <div class="time-item"><span class="time-year">2027</span><p>CBS and IS begin; PIS/COFINS are extinguished for new facts. The IPI/legacy landscape changes under the reform.</p></div>
+        <div class="time-item"><span class="time-year">2027–2028</span><p>Art. 48 credit-appropriation waiver applies only while the relevant payment mechanisms are not implemented.</p></div>
+        <div class="time-item"><span class="time-year">2029–2032</span><p>ICMS tapers while IBS expands. Legacy and RTC valuation coexist; ICMS-ST stock transition is a separate process.</p></div>
+        <div class="time-item"><span class="time-year">2033</span><p>The new system is fully in place. Historical valuation layers still preserve the legacy/RTC path that produced them.</p></div>
+      </div>
+      <p class="small mt no-margin"><strong>Design consequence:</strong> the resolver must support legacy and RTC domains side by side through 2027–2033, rather than replacing one hardcoded tax map with another.</p>
+    </section>
+
+    <section id="net-cost-formula" data-title="D · The net-cost formula">
+      <div class="section-head">
+        <p class="kicker">D · The core formula</p>
+        <h2>Recoverable taxes leave the cost.</h2>
+        <p class="lead">Read the supplier's highlighted amount per item and per tax. Never recompute the seller's rate. Add back withholdings because they are an obligation to the Fisco, not a reduction in the goods' cost.</p>
+      </div>
+
+      <div class="formula-code" role="img" aria-label="cost unit equals fiscal amount total plus amount tax withholding minus recoverable taxes divided by quantity">
+        <span class="blue">cost_unit</span> = (<span class="blue">fiscal_amount_total</span> + <span class="amber">amount_tax_withholding</span> − <span class="green">recoverable_taxes</span>) / quantity
+      </div>
+
+      <div class="grid-3 mt">
+        <div class="card soft-blue"><h3>Start with the document</h3><p class="small"><code>fiscal_amount_total</code> already contains the supplier NF-e's goods, freight, insurance and other item components, plus its highlighted taxes.</p></div>
+        <div class="card soft-amber"><h3>Add back obligations</h3><p class="small"><code>amount_tax_withholding</code> is not a price discount. Non-creditable ST and antecipação also stay in cost.</p></div>
+        <div class="card soft-green"><h3>Subtract only real credits</h3><p class="small"><code>recoverable_taxes</code> is the sum of domains marked <code>credit</code> by the resolver on this buyer's line.</p></div>
+      </div>
+
+      <div class="waterfall mt">
+        <div class="waterfall-title"><strong>One qualifying domestic purchase · Jung worked example</strong><span class="pill blue">100 units</span></div>
+        <div class="bar-row">
+          <div class="bar-label">Gross NF-e<br><strong>R$ 12 625</strong></div>
+          <div class="bar-track"><div class="bar" role="img" aria-label="Gross invoice 12625 consists of net cost 10000 and recoverable taxes 2625"><span class="cost" style="flex:10000">R$ 10 000 · real cost</span><span class="credit" style="flex:2625">R$ 2 625 · credits</span></div></div>
+        </div>
+        <div class="waterfall-arrow">↓ remove ICMS R$ 1 200 + IPI R$ 500 + PIS R$ 165 + COFINS R$ 760</div>
+        <div class="bar-row">
+          <div class="bar-label">Net stock cost<br><strong>R$ 10 000</strong></div>
+          <div class="bar-track"><div class="bar bar-net" style="width:79.208%" role="img" aria-label="Net stock cost 10000, cost unit 100"><span style="flex:1">R$ 10 000 ÷ 100 = <code>cost_unit</code> R$ 100</span></div></div>
+        </div>
+        <div class="bar-caption"><span><i class="swatch" style="background:var(--amber)"></i>enters stock</span><span><i class="swatch" style="background:var(--green)"></i>goes to recoverable-tax accounts</span><span>Scale: gross invoice width = R$ 12 625</span></div>
+      </div>
+
+      <div class="callout blue mt">
+        <span class="callout-mark">∑</span>
+        <p><strong>The accounting invariant:</strong> cost + credit counterparts reconcile to the line total, including the withholding add-back. In Odoo, the credit remains a move line on a tax account; no parallel “credit book” is needed for valuation.</p>
+      </div>
+
+      <div class="callout green mt">
+        <span class="callout-mark">%</span>
+        <p><strong>Discounts — only the unconditional one reduces cost.</strong> A <em>desconto incondicional</em> lowers the taxable base, so it is already inside <code>fiscal_amount_total</code> and the highlighted taxes; the engine subtracts nothing extra. A <em>desconto condicional</em> (tied to payment) never touches the NF-e or the tax base — it is a financial discount settled at payment, not a reduction of the goods' cost.</p>
+      </div>
+    </section>
+
+    <section id="creditability-resolver" data-title="E · The three-gate resolver">
+      <div class="section-head">
+        <p class="kicker">E · How Odoo decides</p>
+        <h2>Three gates. Per line. Per tax. All must open.</h2>
+        <p class="lead">Creditability is a property of the acquisition by this buyer, not a global property of the product or supplier. Every domain starts as non-creditable and fails closed when information is missing.</p>
+      </div>
+
+      <div class="gates">
+        <div class="gate">
+          <span class="gate-number">1</span>
+          <h3>Company regime</h3>
+          <p><strong>Who is buying?</strong> ICMS requires non-Simples; IPI requires industry/equiparado; PIS/COFINS uses <code>_is_non_cumulative()</code> and <code>piscofins_id</code>. RTC uses the buyer's IBS/CBS regime.</p>
+          <span class="pill blue">Lucro Real / Presumido / Simples</span>
+        </div>
+        <div class="and">AND</div>
+        <div class="gate">
+          <span class="gate-number">2</span>
+          <h3>Destination / CFOP</h3>
+          <p><strong>Why is it bought?</strong> Legacy own-use and fixed-asset cases can veto ICMS. For IBS/CBS, only the art. 57 personal-use list vetoes; do not carry over the old blanket “uso e consumo” rule.</p>
+          <span class="pill blue">1101 · 1556 · 1551 · …</span>
+        </div>
+        <div class="and">AND</div>
+        <div class="gate">
+          <span class="gate-number">3</span>
+          <h3>Nature / CST</h3>
+          <p><strong>What does the document say?</strong> Legacy reads the entry CST preferred. RTC reads IBS/CBS CST + cClassTrib. Immunity, exemption, zero rate, deferral or suspension can close the credit.</p>
+          <span class="pill blue">CST 00 / 50 / 60 · cClassTrib</span>
+        </div>
+      </div>
+
+      <div class="result-strip">
+        <div class="result credit">ALL OPEN → <code>credit</code> → subtract from stock cost</div>
+        <div class="result cost">ANY CLOSED → <code>cost</code> → leave in stock cost</div>
+      </div>
+
+      <h3 class="mt">What the gates do with real entry CSTs</h3>
+      <div class="table-scroll mt-sm">
+        <table>
+          <thead><tr><th>Document marker</th><th>Typical meaning in these flows</th><th>Resolver outcome</th><th>Why it matters</th></tr></thead>
+          <tbody>
+            <tr><td><strong>ICMS CST 00</strong></td><td>Fully taxed</td><td><span class="pill green">credit, if other gates open</span></td><td>Common at Jung, Grings and Niled.</td></tr>
+            <tr><td><strong>ICMS CST 20 / 70</strong></td><td>Reduced base</td><td><span class="pill green">credit highlighted amount</span></td><td>Never reconstruct a nominal full-rate credit.</td></tr>
+            <tr><td><strong>ICMS CST 41 / 40</strong></td><td>Non-taxed / exempt</td><td><span class="pill amber">no input amount to credit</span></td><td>Jung's CST 41 is a large non-credited block.</td></tr>
+            <tr><td><strong>ICMS CST 60</strong></td><td>ICMS-ST previously collected</td><td><span class="pill amber">cost</span></td><td>Grings' decisive ST contrast.</td></tr>
+            <tr><td><strong>ICMS CST 51</strong></td><td>Deferral</td><td><span class="pill amber">no current credit</span></td><td>Material at Niled; wait until collection where applicable.</td></tr>
+            <tr><td><strong>PIS/COFINS CST 50 / 01</strong></td><td>Non-cumulative taxed operation</td><td><span class="pill green">credit, if other gates open</span></td><td>Confirms the operative companies' measured profile.</td></tr>
+            <tr><td><strong>Residual ICMS 90 / PIS 98</strong></td><td>Other / residual situations</td><td><span class="pill red">fail closed by default</span></td><td>A placeholder mapping is not a fiscal conclusion.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid-2 mt">
+        <div class="card soft-blue">
+          <h3>Read the entry CST, do not erase it</h3>
+          <p class="small"><code>l10n_br_fiscal_net_cost</code> captures the counterparty's entry CST/CFOP/cBenef while preserving the supplier's declared values. The cost resolver prefers that entry CST; it does not rewrite history when a company regime changes.</p>
+        </div>
+        <div class="card soft-green">
+          <h3>RTC plugs into the same seam</h3>
+          <p class="small"><code>CREDITABLE_TAX_DOMAINS</code> gains <code>ibs</code> and <code>cbs</code>; <code>_get_creditability_cst()</code> resolves their CST + cClassTrib. The calculator computes values once; the cost engine only consumes them.</p>
+        </div>
+      </div>
+
+      <div class="callout red">
+        <span class="callout-mark">!</span>
+        <p><strong>Fail closed:</strong> missing CST, cClassTrib or regime information means no credit, not an optimistic guess. Over-crediting understates inventory and overstates profit — and the error is difficult to find later.</p>
+      </div>
+    </section>
+
+    <section id="subtract-add-architecture" data-title="F · Subtract + add + Odoo architecture">
+      <div class="section-head">
+        <p class="kicker">F · The complete acquisition cost</p>
+        <h2>Two sides: subtract credits, then add real charges.</h2>
+        <p class="lead">The net-cost engine handles the recoverable-tax subtraction at receipt. Odoo's landed-cost mechanism subsequently distributes import charges that are not on the supplier NF-e. They compose; they do not duplicate each other.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="side subtract">
+          <span class="side-tag">SUBTRACT</span>
+          <h3>The net-cost engine</h3>
+          <p class="small">At receipt, remove only recoverable taxes highlighted on the fiscal document:</p>
+          <ul class="clean-list">
+            <li>Legacy: eligible ICMS, IPI, PIS, COFINS</li>
+            <li>RTC: eligible IBS and CBS</li>
+            <li>Read per item: <code>vICMS</code>, <code>vIPI</code>, <code>vPIS</code>, <code>vCOFINS</code>, <code>gIBS*</code>, <code>gCBS</code></li>
+            <li>Set <code>cost_unit</code>; stock reads it in <code>_get_price_unit()</code></li>
+          </ul>
+        </div>
+        <div class="side add">
+          <span class="side-tag">ADD</span>
+          <h3><code>stock_landed_costs</code> + DI/DUIMP</h3>
+          <p class="small">After receipt, allocate non-recoverable charges that are not already in the NF-e total:</p>
+          <ul class="clean-list">
+            <li>Import duty II</li>
+            <li>AFRMM</li>
+            <li>Siscomex fees</li>
+            <li>Capatazia and customs broker / handling charges</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout amber">
+        <span class="callout-mark">≠</span>
+        <p><strong>No double counting:</strong> supplier NF-e freight, insurance and other charges are already inside <code>fiscal_amount_total</code>. Landed cost adds only charges outside that NF-e. A recoverable ICMS/IPI/PIS/COFINS/IBS/CBS amount is explicitly refused as a landed-cost line.</p>
+      </div>
+
+      <h3 class="mt">One flow for every company</h3>
+      <div class="steps mt-sm">
+        <div class="step"><strong>Document arrives</strong><p>Supplier NF-e for a domestic purchase; DI/DUIMP plus generated NF-e de entrada for an import.</p></div>
+        <div class="step"><strong>Resolve credits</strong><p>Run the three gates per line and per legacy/RTC tax domain. Read the emitter's amounts.</p></div>
+        <div class="step"><strong>Compute <code>cost_unit</code></strong><p>Gross + withholdings − credits, divided by quantity; preserve manual or spreadsheet provenance.</p></div>
+        <div class="step"><strong>Value the receipt</strong><p>The small <code>l10n_br_stock_account</code> hook returns <code>cost_unit</code> when the company opted in.</p></div>
+        <div class="step"><strong>Add landed charges</strong><p>For imports, distribute II/AFRMM/Siscomex/capatazia after receipt. Domestic flows skip this step.</p></div>
+        <div class="step"><strong>Post the bill split</strong><p><code>_net_cost_split()</code> sends credits to tax accounts and the remainder to cost/stock accounts.</p></div>
+      </div>
+
+      <h3 class="mt">The dependency inversion: valuation does not wait for credit management</h3>
+      <p class="lead">The resolver answers the fiscal question “is this tax recoverable?” Credit management answers a later ledger question “when and how can the appropriated credit be used?” Only the first feeds stock valuation.</p>
+      <div class="dependency-map mt-sm" role="img" aria-label="The fiscal resolver feeds stock valuation bill posting credit management and split payment, with no dependency back from credit management">
+        <div class="dependency-branch">
+          <div class="dependency-label">Stable source</div>
+          <div class="dependency-item"><strong>NF-e / DI / DUIMP</strong>highlighted values · entry CST · CFOP · cClassTrib</div>
+          <div class="dependency-item"><strong>Buyer configuration</strong>regime · <code>piscofins_id</code> · <code>ripi</code> · RTC option</div>
+        </div>
+        <div>
+          <div class="dependency-label">single shared primitive ↓</div>
+          <div class="dependency-center"><strong><code>_get_tax_creditability_map()</code></strong><br><span class="small">three gates → <code>credit</code> / <code>cost</code></span><br><span class="pill green">recoverable amount</span></div>
+          <p class="tiny no-margin mt-sm" style="text-align:center">No arrow comes back from balances, usage or payment timing.</p>
+        </div>
+        <div class="dependency-branch">
+          <div class="dependency-label">Downstream consumers</div>
+          <div class="dependency-item"><strong>Stock + bill posting</strong>compute <code>cost_unit</code>; split tax credit from cost</div>
+          <div class="dependency-item"><strong>Credit management + payment</strong>balances, Fisco reconciliation, appropriation and split settlement</div>
+        </div>
+      </div>
+
+      <h3 class="mt">A small core; corner cases live outside</h3>
+      <div class="table-scroll mt-sm">
+        <table>
+          <thead><tr><th>Module / layer</th><th>Single responsibility</th><th>Architectural boundary</th></tr></thead>
+          <tbody>
+            <tr><td><code>l10n_br_fiscal</code></td><td>Resolver, <code>cost_unit</code>, provenance and company opt-in</td><td><span class="pill blue">stable core · ~250 lines</span><br>Extend gates; do not grow a god module.</td></tr>
+            <tr><td><code>l10n_br_stock_account</code></td><td>Read <code>cost_unit</code> on incoming moves</td><td><span class="pill blue">~15-line hook</span><br>Consume, never own credit logic.</td></tr>
+            <tr><td><code>l10n_br_account</code></td><td><code>_net_cost_split()</code> for bill posting</td><td>Credit counterpart to tax account; stock input bridge nets to zero.</td></tr>
+            <tr><td><code>l10n_br_fiscal_net_cost</code></td><td>Manual override with legal reason + RTC resolver</td><td>The growing part lives outside fiscal; no hard dependency on calculator internals.</td></tr>
+            <tr><td><code>l10n_br_fiscal_net_cost</code></td><td>Capture the counterparty's entry CST</td><td>Small delegated seam; no stored regime-driven rewrite of confirmed lines.</td></tr>
+            <tr><td><code>l10n_br_fiscal_rtc</code> + <code>l10n_br_nfe_rtc</code></td><td>Official IBS/CBS calculation and NF-e fields</td><td>Count on PR #5707; never duplicate its calculator in the cost engine.</td></tr>
+            <tr><td><code>l10n_br_stock_landed_cost</code></td><td>ADD side and recoverable-tax guard</td><td>Receives charges from Niled's custom DI today or OCA DUIMP tomorrow.</td></tr>
+            <tr><td><code>l10n_br_duimp</code></td><td>Import declaration data source</td><td>Declaration, item taxes, additions/deductions and payments; not a net-cost engine.</td></tr>
+            <tr><td>Credit-management modules</td><td><code>account_tax_balance</code>, assisted assessment, MIS KPIs</td><td>Downstream readers only. No valuation dependency.</td></tr>
+            <tr><td>Spreadsheet escape hatch</td><td>Write an exceptional <code>cost_unit</code> with provenance</td><td><code>creditability_origin = spreadsheet</code>; survives recompute. Pressure valve, not a second engine.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small mt-sm no-margin"><strong>Governance:</strong> the core follows the ~500-line rule. DIFAL/antecipação, CIAP, ICMS-ST stock transition, partial PIS/COFINS and import nuances each hook in through a small module or custom code — never a growing chain of special cases in <code>l10n_br_fiscal</code>.</p>
+    </section>
+
+    <section id="split-payment" data-title="G · Split payment">
+      <div class="section-head">
+        <p class="kicker">G · Split payment · LC 214/2025 arts. 27, 31–36, 47–48</p>
+        <h2>The payment-layer twin changes cash routing, not net cost.</h2>
+        <p class="lead">At settlement, the payment-service provider segregates highlighted IBS/CBS and remits it directly to CGIBS/RFB. The supplier receives only the net. The buyer never pays that IBS/CBS to the supplier — but the valuation engine still subtracts the same document highlight.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="settlement now">
+          <div class="settlement-head"><h3>Without split payment</h3><span class="pill blue">cash-flow lag</span></div>
+          <div class="money-flow">
+            <div class="money-line"><span class="party">Buyer</span><span class="transfer">gross invoice →</span><span class="party">Supplier</span></div>
+            <div class="money-line"><span class="party">Supplier</span><span class="transfer">IBS/CBS →</span><span class="party">CGIBS / RFB</span></div>
+            <div class="money-line credit"><span class="party">Buyer</span><span class="transfer">credit timing →</span><span class="party">Tax ledger</span></div>
+          </div>
+          <p class="small mt-sm no-margin">The buyer funds the gross invoice and later appropriates the credit. Under art. 48's limited waiver, the document highlight can suffice while the relevant mechanisms are not implemented.</p>
+        </div>
+        <div class="settlement after">
+          <div class="settlement-head"><h3>With split payment</h3><span class="pill green">segregated at settlement</span></div>
+          <div class="money-flow">
+            <div class="money-line"><span class="party">Buyer</span><span class="transfer">net only →</span><span class="party">Supplier</span></div>
+            <div class="money-line credit"><span class="party">Payment provider</span><span class="transfer">IBS/CBS →</span><span class="party">CGIBS / RFB</span></div>
+            <div class="money-line credit"><span class="party">Settlement</span><span class="transfer">extinguishes debt →</span><span class="party">Credit appropriation</span></div>
+          </div>
+          <p class="small mt-sm no-margin">Arts. 31–32 make financial settlement the extinction event. The net computed by the engine becomes what the buyer literally pays the supplier; installments segregate proportionally under art. 34 II.</p>
+        </div>
+      </div>
+
+      <div class="equation mt" aria-label="Net cost remains identical with or without split payment">
+        <span class="term neutral">Same NF-e highlight</span><span class="operator">+</span>
+        <span class="term neutral">same resolver</span><span class="operator">=</span>
+        <span class="term subtract">same recoverable IBS/CBS</span><span class="operator">=</span>
+        <span class="term add">same cost_unit</span>
+      </div>
+
+      <div class="grid-3 mt">
+        <div class="card soft-blue"><h3>Art. 27 + 47</h3><p class="small">Credit appropriation follows extinction of the highlighted debt through a listed modality, including split payment. Installments appropriate proportionally.</p></div>
+        <div class="card soft-amber"><h3>Art. 48 timing</h3><p class="small">The extinction requirement is waived only while split payment and acquirer-payment are not implemented. Whether art. 36 is already “implemented” is a configuration question for CGIBS/RFB — not a new valuation formula.</p></div>
+        <div class="card soft-red"><h3>Art. 33 warning</h3><p class="small">The simplified procedure can segregate a flat percentage unrelated to actual tax and does not itself confer credit. Always subtract the recoverable NF-e highlight, never the segregated amount.</p></div>
+      </div>
+
+      <div class="legal-row" aria-label="Legal mechanism summary">
+        <span class="pill blue">art. 27 · extinction modalities</span>
+        <span class="pill blue">arts. 31–32 · standard split</span>
+        <span class="pill blue">art. 33 · simplified split</span>
+        <span class="pill blue">art. 34 II · installments</span>
+        <span class="pill blue">art. 36 · payment by acquirer</span>
+        <span class="pill blue">art. 47 · appropriation</span>
+        <span class="pill blue">art. 48 · temporary waiver</span>
+      </div>
+
+      <div class="callout green">
+        <span class="callout-mark">=</span>
+        <p><strong>The invariant:</strong> split payment changes <em>when and where</em> the credit is realized. It never changes <em>how much</em> of the acquisition is cost. Payment and credit-management modules read the resolver; they never feed a segregated value back into <code>cost_unit</code>.</p>
+      </div>
+      <p class="tiny mt-sm no-margin">Implementation reality: the first CNAB attempt, PR #5545, is closed/not merged and belongs entirely to the payment layer. Its status does not alter the valuation design.</p>
+    </section>
+
+    <section id="customers" data-title="H · Three customer realities">
+      <div class="section-head">
+        <p class="kicker">H · Apply the model</p>
+        <h2>Same engine. Three very different cost shapes.</h2>
+        <p class="lead">Jung is domestic and industrial, Grings forces the ICMS-ST distinction, and Niled makes the ADD side material. Regimes and CFOP/CST counts below are measured facts; monetary examples are the architecture document's worked cases, not invented future IBS/CBS rates.</p>
+      </div>
+
+      <div class="customer-nav">
+        <a class="customer-card" href="#customer-jung"><span class="customer-letter">J</span><h3>Jung</h3><p>Domestic raw material + outsourced industrialization. Most qualifying taxes leave cost; CST 41 does not.</p><span class="go">Domestic worked example →</span></a>
+        <a class="customer-card" href="#customer-grings"><span class="customer-letter">G</span><h3>Grings</h3><p>Heavy ICMS-ST. Normal purchases credit taxes; CST 60 leaves the substituted ICMS in cost.</p><span class="go">Two purchase patterns →</span></a>
+        <a class="customer-card" href="#customer-niled"><span class="customer-letter">N</span><h3>Niled</h3><p>Importer-industrial. Recoverable customs taxes cancel; II and clearance charges build final cost.</p><span class="go">Full R$ 118 000 waterfall →</span></a>
+      </div>
+
+      <article class="customer" id="customer-jung" data-title="Jung — domestic industrial">
+        <div class="customer-head">
+          <div class="customer-title"><span class="customer-logo">J</span><div><h3>Jung · Fornos Jung LTDA</h3><p>Industrial furnace manufacturer · Blumenau/SC · job-shop industrializer</p></div></div>
+          <span class="pill green">Lucro Real on operative companies</span>
+        </div>
+
+        <div class="evidence">
+          <div class="evidence-title">Measured production profile · staging DB, 12 Dec 2026</div>
+          <div class="fact-grid">
+            <div class="fact"><strong>CFOP 1101 · 50 517</strong><span>domestic purchase for industrialization; CFOP 2101 adds 12 911 interstate lines</span></div>
+            <div class="fact"><strong>CFOP 1901 · 27 202</strong><span>industrialization by order; 1124 = 7 346 and 1902 = 4 697 complete the loop</span></div>
+            <div class="fact"><strong>ICMS 00 · 62 254</strong><span>main taxed block; ICMS 41 = 37 137 and is not credited</span></div>
+            <div class="fact"><strong>PIS/COFINS 50 · ≈54.6k</strong><span>non-cumulative; IPI 01/00/03 and <code>ripi=true</code></span></div>
+          </div>
+          <p class="tiny mt-sm no-margin">Only Jung Participações is Lucro Presumido. Outbound industrialization is material: 5901 = 3 871, 5902 = 30 962 and 5124 = 19 910. Import CFOP 3101 is only 44 lines — the DUIMP path is optional, not load-bearing.</p>
+        </div>
+
+        <div class="compare-grid">
+          <div class="compare now">
+            <div class="compare-head"><strong>Now · legacy taxes</strong><span class="pill blue">NF-e</span></div>
+            <div class="compare-body">
+              <ul>
+                <li>On qualifying raw material, credit <strong>ICMS + IPI + PIS/COFINS</strong>.</li>
+                <li>ICMS CST 00/10/20 and IPI CST 01/00 can generate credits; PIS/COFINS CST 50 confirms non-cumulative treatment.</li>
+                <li>ICMS CST 41 has no input tax to subtract. Each line still passes all three gates.</li>
+                <li>Outsourced industrialization uses the same engine on CFOP 1124/1901/1902; returned goods retain their net-cost basis.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="compare after">
+            <div class="compare-head"><strong>After 2027 · IBS/CBS</strong><span class="pill green">dual VAT</span></div>
+            <div class="compare-body">
+              <ul>
+                <li>Subtract eligible <strong>IBS + CBS highlights</strong> per item; the VAT intuition is unchanged.</li>
+                <li>The nature gate now reads IBS/CBS CST + cClassTrib; legacy domains still run during coexistence.</li>
+                <li>Split payment sends IBS/CBS to CGIBS/RFB and only net to the supplier. <strong>Jung's <code>cost_unit</code> does not change.</strong></li>
+                <li>No future rate is assumed here: the engine reads the calculated document values.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="example-banner"><h4>Worked example · steel coil, CFOP 1101, 100 units</h4><span class="pill example-tag">Architecture §14.2</span></div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Line / tax</th><th class="num">Base (R$)</th><th class="num">Rate</th><th class="num">Value (R$)</th><th>Net-cost treatment</th></tr></thead>
+            <tbody>
+              <tr><td class="table-label">Goods</td><td class="num">—</td><td class="num">—</td><td class="num">10 000,00</td><td><span class="pill amber">cost</span></td></tr>
+              <tr><td class="table-label">ICMS · CST 00</td><td class="num">10 000</td><td class="num">12%</td><td class="num">1 200,00</td><td><span class="pill green">credit → subtract</span></td></tr>
+              <tr><td class="table-label">IPI · CST 01</td><td class="num">10 000</td><td class="num">5%</td><td class="num">500,00</td><td><span class="pill green">credit → subtract</span></td></tr>
+              <tr><td class="table-label">PIS · CST 50</td><td class="num">10 000</td><td class="num">1,65%</td><td class="num">165,00</td><td><span class="pill green">credit → subtract</span></td></tr>
+              <tr><td class="table-label">COFINS · CST 50</td><td class="num">10 000</td><td class="num">7,6%</td><td class="num">760,00</td><td><span class="pill green">credit → subtract</span></td></tr>
+              <tr class="total"><td>Invoice total ≈</td><td></td><td></td><td class="num">12 625,00</td><td>gross document</td></tr>
+              <tr><td colspan="3"><strong>Total recoverable</strong></td><td class="num green-text"><strong>2 625,00</strong></td><td><span class="pill green">leaves cost</span></td></tr>
+              <tr class="net"><td colspan="3">Net acquisition cost</td><td class="num">10 000,00</td><td><code>cost_unit</code> = R$ 100,00</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout green"><span class="callout-mark">R$</span><p><strong>Jung's takeaway:</strong> on this qualifying purchase, 20,8% of the gross NF-e is credit, not stock cost. After 2027 the tax labels change, but the same subtraction remains the core valuation event.</p></div>
+      </article>
+
+      <article class="customer" id="customer-grings" data-title="Grings — ICMS-ST contrast">
+        <div class="customer-head">
+          <div class="customer-title"><span class="customer-logo">G</span><div><h3>Grings · GRINGS SAUDAVEIS</h3><p>Producer / distributor · heavy substituição tributária</p></div></div>
+          <span class="pill green">Lucro Real on the main company</span>
+        </div>
+
+        <div class="evidence">
+          <div class="evidence-title">Measured production profile · staging DB, 12 Dec 2026</div>
+          <div class="fact-grid">
+            <div class="fact"><strong>ST sales · 100 893</strong><span>CFOP 5401 = 67 075 + 6401 = 33 818, sold as substitute taxpayer</span></div>
+            <div class="fact"><strong>ICMS CST 60 · 2 016</strong><span>ST purchase entries; CST 10 = 3 486 and CST 70 = 5 246</span></div>
+            <div class="fact"><strong>ICMS 00 / 20</strong><span>53 927 / 24 333 entries; CST 40 = 11 326 exempt entries</span></div>
+            <div class="fact"><strong>PIS/COFINS 01 + 50</strong><span>≈36 500 + ≈13 200 non-cumulative entries; IPI CST 01 = 11 488</span></div>
+          </div>
+          <p class="tiny mt-sm no-margin">FILIAL USG and TERRA FIRME are Lucro Presumido. No goods imports: 1551/2551 are fixed assets only (630 + 89), so DUIMP/landed cost is not a current core flow.</p>
+        </div>
+
+        <div class="compare-grid">
+          <div class="compare now">
+            <div class="compare-head"><strong>Now · two purchase shapes</strong><span class="pill amber">ST ≠ normal</span></div>
+            <div class="compare-body">
+              <ul>
+                <li><strong>Normal raw material:</strong> qualifying ICMS + IPI + PIS/COFINS are credits, as at Jung.</li>
+                <li><strong>ST purchase, ICMS CST 60:</strong> no new ICMS credit. The substituted amount <strong>stays in cost</strong>.</li>
+                <li>CST 20/70 means reduced base: credit the document's actual highlighted amount, not a reconstructed rate.</li>
+                <li>Net cost is therefore close to gross on ST goods and meaningfully lower on qualifying non-ST goods.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="compare after">
+            <div class="compare-head"><strong>After 2027 · IBS/CBS</strong><span class="pill green">same resolver</span></div>
+            <div class="compare-body">
+              <ul>
+                <li>Eligible IBS/CBS highlights are subtracted per item, including where the old regimes differed.</li>
+                <li>Split payment routes the tax away from the supplier settlement; it does not “fix” or change stock valuation.</li>
+                <li>The 2029–2032 ICMS taper and the 2032 ICMS-ST stock transition (LC 227/2026) are <strong>separate transition processes</strong>, not an IF inside the cost formula.</li>
+                <li>Main-company Real and subsidiary Presumido profiles must remain separate buyer contexts.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="example-banner"><h4>The decisive contrast · same buyer, different entry CST</h4><span class="pill example-tag">Architecture §14.3</span></div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Purchase pattern</th><th>ICMS</th><th>IPI + PIS/COFINS</th><th>What enters stock?</th></tr></thead>
+            <tbody>
+              <tr><td class="table-label">Normal raw material<br><span class="small">CFOP 1101/2101 · ICMS 00/20/70</span></td><td><span class="pill green">credit actual highlight</span></td><td><span class="pill green">credit when gates pass</span><br><span class="small">IPI 01 · PIS/COFINS 01/50</span></td><td>Goods + non-recoverable charges only. Recoverable taxes leave.</td></tr>
+              <tr><td class="table-label">ST raw material<br><span class="small">ICMS CST 60</span></td><td><span class="pill amber">no ICMS credit</span></td><td><span class="pill blue">resolve independently</span><br><span class="small">CST 60 does not decide other domains</span></td><td><strong>Goods + ICMS-ST</strong> + other non-recoverable amounts. ST is not a price reduction.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="waterfall mt">
+          <div class="waterfall-title"><strong>Conceptual waterfall · CST 60 ST purchase</strong><span class="pill gray">shape only · no synthetic R$ example</span></div>
+          <div class="bar-row"><div class="bar-label">Gross NF-e</div><div class="bar-track"><div class="bar" role="img" aria-label="An ST purchase gross invoice splits into goods cost, ST that remains cost, and independently recoverable taxes"><span class="cost" style="flex:60">goods · cost</span><span class="ii" style="flex:20">ICMS-ST · stays in cost</span><span class="credit" style="flex:20">other eligible credits</span></div></div></div>
+          <div class="waterfall-arrow">↓ subtract eligible IPI/PIS/COFINS only when their own gates open — do not subtract ICMS-ST</div>
+          <div class="bar-row"><div class="bar-label">Net stock cost</div><div class="bar-track"><div class="bar" style="width:80%" role="img" aria-label="Net cost includes goods and ICMS-ST"><span class="cost" style="flex:60">goods</span><span class="ii" style="flex:20">ICMS-ST remains</span></div></div></div>
+          <div class="bar-caption"><span><i class="swatch" style="background:var(--red)"></i>ST is deliberately amber-red, never credit-green</span><span>Widths illustrate relationships, not measured invoice proportions.</span></div>
+        </div>
+        <div class="callout amber"><span class="callout-mark">60</span><p><strong>Grings' takeaway:</strong> the resolver needs no bespoke “Grings ST engine.” The CST data simply does not mark 60 as creditable. The difficult part is respecting the per-tax decision, not adding another module.</p></div>
+      </article>
+
+      <article class="customer" id="customer-niled" data-title="Niled — import landed cost">
+        <div class="customer-head">
+          <div class="customer-title"><span class="customer-logo">N</span><div><h3>Niled · importer-industrial</h3><p>Import-led purchases · custom DI model · material landed charges</p></div></div>
+          <span class="pill green">Lucro Real on operative companies</span>
+        </div>
+
+        <div class="evidence">
+          <div class="evidence-title">Measured migration-staging profile · 12 Dec 2026</div>
+          <div class="fact-grid">
+            <div class="fact"><strong>CFOP 3101 · 3 231</strong><span>import for industrialization; 3102 resale import adds 496 → 3 727 combined</span></div>
+            <div class="fact"><strong>ICMS 00 / 51 / 90</strong><span>4 407 / 3 844 / 3 332 entries; deferral is material</span></div>
+            <div class="fact"><strong>IPI 49 / 00</strong><span>7 306 / 4 040 entries; PIS/COFINS CST 50 ≈8 200</span></div>
+            <div class="fact"><strong>Custom DI source</strong><span><code>niled_account_br.import.declaration</code> feeds the import and landed-cost seam</span></div>
+          </div>
+          <p class="tiny mt-sm no-margin">Grupo and Rainbow are Lucro Presumido; the operative Matriz/Filial companies are Real. CFOP 1352 transport = 3 938 and 2352 = 357. ICMS CST 51 is not treated as a current recoverable credit before collection.</p>
+        </div>
+
+        <div class="compare-grid">
+          <div class="compare now">
+            <div class="compare-head"><strong>Now · customs taxes + landed cost</strong><span class="pill blue">DI / NF-e</span></div>
+            <div class="compare-body">
+              <ul>
+                <li>Eligible import <strong>ICMS + IPI + PIS/COFINS</strong> are subtracted from the generated NF-e de entrada.</li>
+                <li><strong>II is not recoverable</strong> and is not normally inside <code>fiscal_amount_total</code>; landed cost adds it.</li>
+                <li>AFRMM, Siscomex and capatazia are also non-recoverable additions.</li>
+                <li>The custom DI feeds the same allocation seam that a future OCA DUIMP module can feed.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="compare after">
+            <div class="compare-head"><strong>After 2027 · IBS/CBS at import</strong><span class="pill green">two sides remain</span></div>
+            <div class="compare-body">
+              <ul>
+                <li>Eligible IBS/CBS amounts are read from the import/fiscal documents and removed by the same resolver.</li>
+                <li><strong>II, AFRMM, Siscomex and capatazia do not become credits.</strong> The ADD side remains material.</li>
+                <li>Split payment concerns financial settlement; it neither replaces customs charges nor changes the R$-cost logic.</li>
+                <li>The RTC calculator and DUIMP source remain separate: calculation, declaration data and valuation must not collapse into one module.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="example-banner"><h4>Worked import · from CIF to final stock cost</h4><span class="pill example-tag">Architecture §14.4</span></div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Charge</th><th>Source</th><th class="num">Value (R$)</th><th>Recoverable?</th><th>Where it lands</th></tr></thead>
+            <tbody>
+              <tr><td class="table-label">CIF / customs value</td><td>DUIMP/DI item</td><td class="num">100 000</td><td><span class="pill blue">base goods value</span></td><td>NF-e goods → net cost</td></tr>
+              <tr><td class="table-label">II · 10%</td><td>DUIMP/DI item tax</td><td class="num">10 000</td><td><span class="pill red">no</span></td><td><code>ii_value</code> → landed cost</td></tr>
+              <tr><td class="table-label">IPI + PIS/COFINS + ICMS import</td><td>DUIMP/DI + NF-e</td><td class="num">≈34 250</td><td><span class="pill green">yes, in this example</span></td><td>NF-e taxes → SUBTRACT side</td></tr>
+              <tr><td class="table-label">AFRMM + Siscomex + capatazia</td><td>DUIMP additions / deductions</td><td class="num">≈8 000</td><td><span class="pill red">no</span></td><td>Landed cost → ADD side</td></tr>
+              <tr class="total"><td colspan="2">Generated NF-e de entrada</td><td class="num">≈134 250</td><td colspan="2">CIF 100 000 + recoverable highlights 34 250</td></tr>
+              <tr><td colspan="2">After credit subtraction</td><td class="num green-text"><strong>100 000</strong></td><td colspan="2">134 250 − 34 250 = CIF</td></tr>
+              <tr class="net"><td colspan="2">Final stock cost</td><td class="num">118 000</td><td colspan="2">100 000 + II 10 000 + other charges 8 000</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="waterfall mt">
+          <div class="waterfall-title"><strong>Niled's two-sided waterfall</strong><span class="pill blue">R$ · bars share the NF-e gross scale</span></div>
+          <div class="bar-row"><div class="bar-label">NF-e de entrada<br><strong>R$ 134 250</strong></div><div class="bar-track"><div class="bar" role="img" aria-label="NF-e 134250 comprises CIF 100000 and recoverable import taxes 34250"><span class="cost" style="flex:100000">CIF · R$ 100 000</span><span class="credit" style="flex:34250">recoverable taxes · R$ 34 250</span></div></div></div>
+          <div class="waterfall-arrow">↓ SUBTRACT R$ 34 250 of recoverable IPI/PIS/COFINS/ICMS</div>
+          <div class="bar-row"><div class="bar-label">Net after NF-e<br><strong>R$ 100 000</strong></div><div class="bar-track"><div class="bar bar-net" style="width:74.488%" role="img" aria-label="Net after subtracting credits is CIF 100000"><span style="flex:1">CIF · R$ 100 000</span></div></div></div>
+          <div class="waterfall-arrow" style="color:var(--amber)">↓ ADD II R$ 10 000 + AFRMM/Siscomex/capatazia R$ 8 000</div>
+          <div class="bar-row"><div class="bar-label">Final stock cost<br><strong>R$ 118 000</strong></div><div class="bar-track"><div class="bar" style="width:87.896%" role="img" aria-label="Final stock cost 118000 comprises CIF 100000 II 10000 and other nonrecoverable charges 8000"><span class="cost" style="flex:100000">CIF · R$ 100 000</span><span class="ii" style="flex:10000">II<br>R$ 10 000</span><span class="charges" style="flex:8000">fees<br>R$ 8 000</span></div></div></div>
+          <div class="bar-caption"><span><i class="swatch" style="background:var(--green)"></i>recoverable taxes paid at customs then credited → cancel</span><span><i class="swatch" style="background:var(--amber)"></i>CIF is real goods cost</span><span><i class="swatch" style="background:var(--red)"></i>II is real cost</span><span><i class="swatch" style="background:#9c4f00"></i>other clearance charges are real cost</span></div>
+        </div>
+        <div class="callout green"><span class="callout-mark">118</span><p><strong>Niled's takeaway:</strong> R$ 34 250 of recoverable taxes never becomes inventory cost, while R$ 18 000 of II + clearance charges does. The final R$ 118 000 appears only when the SUBTRACT and ADD sides compose.</p></div>
+      </article>
+    </section>
+
+    <section id="takeaways" data-title="The model in six sentences">
+      <div class="section-head"><p class="kicker">The mental model, compressed</p><h2>Six things to remember.</h2></div>
+      <div class="grid-2">
+        <div class="takeaway"><span class="takeaway-number">1</span><div><strong>Gross is not cost.</strong><p>Recoverable tax is a fiscal asset; only the non-recoverable remainder is acquisition cost.</p></div></div>
+        <div class="takeaway"><span class="takeaway-number">2</span><div><strong>IBS + CBS are still VAT logic.</strong><p>Your French VAT intuition survives the reform; the resolver changes domains, not economics.</p></div></div>
+        <div class="takeaway"><span class="takeaway-number">3</span><div><strong>Credit is per buyer, line and tax.</strong><p>Regime + CFOP + entry CST/cClassTrib must all allow it. Missing data fails closed.</p></div></div>
+        <div class="takeaway"><span class="takeaway-number">4</span><div><strong>Imports have two sides.</strong><p>Subtract recoverable highlights at receipt; add II and external charges through landed costs.</p></div></div>
+        <div class="takeaway"><span class="takeaway-number">5</span><div><strong>Split payment is timing, not valuation.</strong><p>The payment layer routes IBS/CBS to CGIBS/RFB; <code>cost_unit</code> keeps subtracting the document highlight.</p></div></div>
+        <div class="takeaway"><span class="takeaway-number">✓</span><div><strong>The customer cases prove the shape.</strong><p>Jung: credits leave. Grings: CST 60 stays. Niled: credits cancel, II + charges build R$ 118 000.</p></div></div>
+      </div>
+    </section>
+
+    <section id="glossary-sources" data-title="Glossary and sources">
+      <div class="section-head"><p class="kicker">Reference</p><h2>Glossary, evidence and scope.</h2><p class="lead">Brazilian fiscal terms are intentionally kept untranslated. This is a pedagogical view of the design proposal + POC, not a claim that every posting integration is complete.</p></div>
+      <dl class="glossary">
+        <div class="glossary-item"><dt>CFOP</dt><dd>Fiscal operation code. In the resolver it helps describe the acquisition's destination and operation.</dd></div>
+        <div class="glossary-item"><dt>CST / entry CST</dt><dd>Tax situation code. The buyer's resolver prefers the captured counterparty entry CST without erasing declared values.</dd></div>
+        <div class="glossary-item"><dt>cClassTrib</dt><dd>RTC classification used with the IBS/CBS CST to determine the operation's treatment; the rate remains a separate input.</dd></div>
+        <div class="glossary-item"><dt>ICMS-ST</dt><dd>ICMS collected under substituição tributária. CST 60 does not create a new buyer ICMS input credit.</dd></div>
+        <div class="glossary-item"><dt>DI / DUIMP</dt><dd>Import declaration data sources: item values, II/IPI/PIS/COFINS, additions/deductions and payment information.</dd></div>
+        <div class="glossary-item"><dt>II · AFRMM · Siscomex · capatazia</dt><dd>Non-recoverable import duty, freight-related and customs/clearance charges allocated on the ADD side.</dd></div>
+        <div class="glossary-item"><dt>IBS / CBS / IS</dt><dd>State+municipal VAT, federal VAT, and the separate Imposto Seletivo introduced by the consumption-tax reform.</dd></div>
+        <div class="glossary-item"><dt>Split payment</dt><dd>Segregation of IBS/CBS at financial settlement, remitted to CGIBS/RFB rather than paid to the supplier.</dd></div>
+        <div class="glossary-item"><dt>cost_unit</dt><dd>The per-unit net acquisition value read by stock: gross + withholdings − recoverable taxes, divided by quantity.</dd></div>
+        <div class="glossary-item"><dt>Desconto incondicional / condicional</dt><dd>Unconditional discount reduces the taxable base and the NF-e value; a conditional (payment-based) discount is financial and reduces neither taxes nor cost.</dd></div>
+      </dl>
+
+      <h3 class="mt">Authoritative inputs used for this presentation</h3>
+      <ul class="sources">
+        <li><code>custo-liquido-architecture.md</code> — complete architecture, resolver, module boundaries, split payment and §14 worked examples.</li>
+        <li><code>/data/data/com.termux/files/home/DEV/jung/production-analysis.md</code> — “Fiscal usage — CFOP / CST”, measured 12 Dec 2026.</li>
+        <li><code>/data/data/com.termux/files/home/DEV/grings/odoo/local-src/grings_integration_tests/PRODUCTION_ANALYSIS.md</code> — measured regime, CFOP and CST usage.</li>
+        <li><code>/data/data/com.termux/files/home/DEV/niled/PRODUCTION-ANALYSIS.md</code> — measured import-led profile and custom DI source.</li>
+      </ul>
+      <div class="callout amber"><span class="callout-mark">i</span><p><strong>Scope and caution:</strong> customer counts describe measured fiscal usage, not credit amounts. Jung and Niled monetary examples reproduce §14; Grings intentionally uses a conceptual ST waterfall because §14 gives no monetary ST invoice. Future IBS/CBS rates are not assumed. Art. 48 timing and the final CST creditability data remain explicit fiscal/configuration decisions.</p></div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-inner">
+      <span>Custo líquido de aquisição · l10n-brazil · Odoo 18 · prepared for Akretion</span>
+      <span>Self-contained HTML · offline-ready · 12 Dec 2026</span>
+    </div>
+  </footer>
+  <button id="back-to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+
+  <script>
+    (function () {
+      "use strict";
+      var progress = document.getElementById("progress");
+      var backToTop = document.getElementById("back-to-top");
+      var navLinks = Array.prototype.slice.call(document.querySelectorAll(".nav-link"));
+      var targets = navLinks.map(function (link) {
+        return document.querySelector(link.getAttribute("href"));
+      }).filter(Boolean);
+
+      function onScroll() {
+        var root = document.documentElement;
+        var available = root.scrollHeight - root.clientHeight;
+        var ratio = available > 0 ? root.scrollTop / available : 0;
+        progress.style.width = Math.min(100, Math.max(0, ratio * 100)) + "%";
+        backToTop.classList.toggle("visible", root.scrollTop > 700);
+
+        var current = targets.length ? targets[0].id : null;
+        targets.forEach(function (target) {
+          if (target.getBoundingClientRect().top <= 145) current = target.id;
+        });
+        navLinks.forEach(function (link) {
+          var active = link.getAttribute("href") === "#" + current;
+          link.classList.toggle("active", active);
+          if (active) link.setAttribute("aria-current", "location");
+          else link.removeAttribute("aria-current");
+        });
+      }
+
+      document.getElementById("print-button").addEventListener("click", function () {
+        window.print();
+      });
+      backToTop.addEventListener("click", function () {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("resize", onScroll);
+      onScroll();
+    }());
+  </script>
+</body>
+</html>

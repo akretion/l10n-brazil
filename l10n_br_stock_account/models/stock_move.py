@@ -316,6 +316,18 @@ class StockMove(models.Model):
                 ).standard_price
             }
 
+        # Entrada com valorização pelo custo líquido de aquisição: quando a
+        # empresa opta por valorizar pelo custo líquido, o preço do quant é o
+        # custo líquido calculado na linha (subtrai impostos recuperáveis).
+        if (
+            self.fiscal_operation_id.fiscal_operation_type == "in"
+            and self.company_id.net_cost_enabled
+        ):
+            if isinstance(result, dict):
+                result = {lot: self.cost_unit for lot in result}
+            else:
+                result = self.cost_unit
+
         return result
 
     def _split(self, qty, restrict_partner_id=False):

@@ -709,3 +709,22 @@ class ResCompany(models.Model):
         else:
             self._del_tax_definition(TAX_DOMAIN_CBS)
             self._del_tax_definition(TAX_DOMAIN_IBS)
+
+    net_cost_enabled = fields.Boolean(
+        string="Value Stock at Net Cost",
+        default=False,
+        help="When enabled, incoming stock with a fiscal operation is valued "
+        "at the net acquisition cost (invoice total minus recoverable taxes), "
+        "and account entries are booked by creditability. Read at valuation "
+        "time, not stored on the lines, so flipping it is honoured on every "
+        "subsequent valuation.",
+    )
+
+    def _books_entry_by_creditability(self):
+        """Single switch that turns booking-by-map on.
+
+        True only for a company that values its stock at net cost; every other
+        company keeps booking the tax the line carries.
+        """
+        self.ensure_one()
+        return self.net_cost_enabled
