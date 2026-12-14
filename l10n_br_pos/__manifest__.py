@@ -3,7 +3,7 @@
 
 {
     "name": "Ponto de venda adaptado a legislação Brasileira",
-    "version": "18.0.1.0.0",
+    "version": "18.0.1.1.0",
     "author": "KMEE, Odoo Community Association (OCA)",
     "website": "https://github.com/OCA/l10n-brazil",
     "license": "AGPL-3",
@@ -39,6 +39,7 @@
         "views/product_template_view.xml",
         "views/res_company.xml",
         "views/pos_payment_method_view.xml",
+        "views/pos_order_report_view.xml",
         # TODO: Check this files after alpha version
         #   Report
         #   "views/point_of_sale_report.xml",
