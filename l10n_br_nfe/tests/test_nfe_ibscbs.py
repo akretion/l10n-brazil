@@ -161,8 +161,9 @@ class TestNFeIBSCBS(TransactionCase):
         # each parent gets its own reduction
         self.assertEqual(result.gIBSCBS.gIBSUF.gRed.pRedAliq, "60.0000")
         self.assertEqual(result.gIBSCBS.gCBS.gRed.pRedAliq, "30.0000")
-        # gIBSMun has no gRed hook
-        self.assertIsNone(result.gIBSCBS.gIBSMun.gRed)
+        # gIBSMun has no pAliqEfet, it is zeroed out whatever pRedAliq
+        self.assertEqual(result.gIBSCBS.gIBSMun.gRed.pRedAliq, "60.0000")
+        self.assertEqual(result.gIBSCBS.gIBSMun.gRed.pAliqEfet, "0.0000")
 
     def test_export_ibscbs_gred_absent_without_reduction(self):
         """Test gRed is omitted when there is no reduction"""
@@ -189,9 +190,8 @@ class TestNFeIBSCBS(TransactionCase):
         result = self._export_ibscbs(line)
         self.assertIsNotNone(result)
         self.assertEqual(result.cClassTrib, "000001")
-        self.assertEqual(result.gIBSCBS.vBC, "0.00")
-        self.assertEqual(result.gIBSCBS.vIBS, "0.00")
-        self.assertEqual(result.gIBSCBS.gCBS.vCBS, "0.00")
+        # no value, no rate reduction and no regular taxation: no gIBSCBS
+        self.assertIsNone(result.gIBSCBS)
 
     def test_export_ibscbs_with_tax_classification(self):
         """Test IBSCBS export uses the tax classification code"""
@@ -303,6 +303,107 @@ class TestNFeIBSCBS(TransactionCase):
         # IBS Municipal should be zero
         self.assertEqual(result.gIBSCBS.gIBSMun.vIBSMun, "0.00")
         self.assertEqual(result.gIBSCBS.gIBSMun.pIBSMun, "0.0000")
+
+    def _create_regular_taxation_line(self, **extra_vals):
+        """Line of a sale to the ZFM (cClassTrib 200022, CST 200, 100% rate
+        reduction): the regular taxation (gTribRegular) requires pIBSUF and
+        pCBS to be 0, so the line is taxed by zero rate taxes and the fiscal
+        engine leaves it with no IBS/CBS base"""
+        self.company.tax_classification_id = self.tax_classification
+        line = self._create_line(
+            tax_classification_id=self.env.ref(
+                "l10n_br_fiscal.tax_classification_200022"
+            ).id
+        )
+        vals = {
+            "fiscal_price": 100.0,
+            "fiscal_quantity": 1.0,
+            "icms_value": 7.0,
+            "pis_value": 0.0,
+            "cofins_value": 0.0,
+            "issqn_value": 0.0,
+            "freight_value": 0.0,
+            "insurance_value": 0.0,
+            "other_value": 0.0,
+            "discount_value": 0.0,
+        }
+        for tax in ("ibs", "cbs"):
+            for field in ("base", "percent", "reduction", "value"):
+                vals[f"{tax}_{field}"] = 0.0
+        vals.update(extra_vals)
+        line.write(vals)
+        return line
+
+    def test_export_ibscbs_regular_taxation_zfm(self):
+        """Test a sale to the ZFM exports its base, gRed and gTribRegular"""
+        line = self._create_regular_taxation_line()
+
+        result = self._export_ibscbs(line)
+        self.assertEqual(result.cClassTrib, "200022")
+        gibscbs = result.gIBSCBS
+        # the base is rebuilt like the fiscal engine does for IBS/CBS:
+        # the line amount less ICMS, PIS and COFINS
+        self.assertEqual(gibscbs.vBC, "93.00")
+        self.assertEqual(gibscbs.vIBS, "0.00")
+        for group, rate in (
+            (gibscbs.gIBSUF, gibscbs.gIBSUF.pIBSUF),
+            (gibscbs.gIBSMun, gibscbs.gIBSMun.pIBSMun),
+            (gibscbs.gCBS, gibscbs.gCBS.pCBS),
+        ):
+            self.assertEqual(rate, "0.0000")
+            # the 100% reduction comes from the cClassTrib
+            self.assertEqual(group.gRed.pRedAliq, "100.0000")
+            self.assertEqual(group.gRed.pAliqEfet, "0.0000")
+        regular = gibscbs.gTribRegular
+        self.assertEqual(regular.CSTReg, "000")
+        self.assertEqual(regular.cClassTribReg, "000001")
+        # vTribReg = vBC x pAliqEfetReg (rules UB72-10, UB72b-10, UB72d-10)
+        self.assertEqual(regular.pAliqEfetRegIBSUF, "0.1000")
+        self.assertEqual(regular.vTribRegIBSUF, "0.09")
+        self.assertEqual(regular.pAliqEfetRegIBSMun, "0.0000")
+        self.assertEqual(regular.vTribRegIBSMun, "0.00")
+        self.assertEqual(regular.pAliqEfetRegCBS, "0.9000")
+        self.assertEqual(regular.vTribRegCBS, "0.84")
+
+    def test_export_ibscbs_regular_taxation_base_with_additional_values(self):
+        """Test the rebuilt base adds freight and removes the discount"""
+        line = self._create_regular_taxation_line(
+            freight_value=10.0, discount_value=5.0, pis_value=1.0
+        )
+
+        result = self._export_ibscbs(line)
+        # 100 + 10 - 5 - 7 (ICMS) - 1 (PIS)
+        self.assertEqual(result.gIBSCBS.vBC, "97.00")
+
+    def test_export_ibscbs_classification_reduction_needs_zero_rate(self):
+        """Test the cClassTrib reduction is not used on a line with a rate"""
+        line = self._create_regular_taxation_line(
+            ibs_percent=10.0, ibs_base=100.0, ibs_value=10.0
+        )
+
+        result = self._export_ibscbs(line)
+        self.assertEqual(result.gIBSCBS.vBC, "100.00")
+        # the IBS rate is not reduced on the line: no IBS gRed
+        self.assertIsNone(result.gIBSCBS.gIBSUF.gRed)
+        self.assertIsNone(result.gIBSCBS.gIBSMun.gRed)
+        # the CBS one, at a zero rate, takes the cClassTrib reduction
+        self.assertEqual(result.gIBSCBS.gCBS.gRed.pRedAliq, "100.0000")
+
+    def test_compute_nfe40_ibscbstot_fields_regular_taxation(self):
+        """Test vBCIBSCBS sums the vBC exported by the lines"""
+        self._create_regular_taxation_line()
+        # an immunity line exports no gIBSCBS, so it adds no base
+        immune = self._create_line(
+            tax_classification_id=self.env.ref(
+                "l10n_br_fiscal.tax_classification_410002"
+            ).id
+        )
+        immune.write({"fiscal_price": 50.0, "fiscal_quantity": 1.0})
+
+        self.document._compute_nfe40_IBSCBSTot_fields()
+        self.assertEqual(self.document.nfe40_vBCIBSCBS, 93.0)
+        result = self._export_ibscbstot()
+        self.assertEqual(result.vBCIBSCBS, "93.00")
 
     def test_compute_nfe40_ibscbstot_fields_empty(self):
         """Test _compute_nfe40_IBSCBSTot_fields with no lines"""
@@ -657,15 +758,8 @@ class TestNFeIBSCBSFiscalOperation(TransactionCase):
         self.assertIsNotNone(det.imposto.IBSCBS)
         self.assertEqual(det.imposto.IBSCBS.CST, "410")
         self.assertEqual(det.imposto.IBSCBS.cClassTrib, "410002")
-        # immunity: the group is exported with zero values
-        self.assertEqual(det.imposto.IBSCBS.gIBSCBS.vBC, "0.00")
-        self.assertEqual(det.imposto.IBSCBS.gIBSCBS.vIBS, "0.00")
-        self.assertEqual(det.imposto.IBSCBS.gIBSCBS.gIBSUF.pIBSUF, "0.0000")
-        self.assertEqual(det.imposto.IBSCBS.gIBSCBS.gCBS.vCBS, "0.00")
-        # no reduction configured, so no gRed
-        self.assertIsNone(det.imposto.IBSCBS.gIBSCBS.gIBSUF.gRed)
-        self.assertIsNone(det.imposto.IBSCBS.gIBSCBS.gCBS.gRed)
-        # CST 410 keeps the gIBSCBS choice branch
+        # immunity (CST 410): no value and no reduction, so no gIBSCBS
+        self.assertIsNone(det.imposto.IBSCBS.gIBSCBS)
         self.assertIsNone(det.imposto.IBSCBS.gIBSCBSMono)
 
     def test_export_total_binding_ibscbstot(self):

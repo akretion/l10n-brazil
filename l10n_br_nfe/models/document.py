@@ -659,6 +659,10 @@ class NFe(spec_models.StackedModel):
         "fiscal_line_ids.cbs_base",
         "fiscal_line_ids.ibs_value",
         "fiscal_line_ids.cbs_value",
+        "fiscal_line_ids.tax_classification_id",
+        "fiscal_line_ids.fiscal_price",
+        "fiscal_line_ids.fiscal_quantity",
+        "fiscal_line_ids.icms_value",
     )
     def _compute_nfe40_IBSCBSTot_fields(self):
         """Compute IBSCBSTot fields from document lines"""
@@ -682,8 +686,9 @@ class NFe(spec_models.StackedModel):
                 continue
 
             # Calculate totals from lines
-            total_ibs_base = sum(record.fiscal_line_ids.mapped("ibs_base")) or sum(
-                record.fiscal_line_ids.mapped("cbs_base")
+            # the vBC exported by each line (gIBSCBS), see _nfe_ibscbs_base
+            total_ibs_base = sum(
+                line._nfe_ibscbs_base() for line in record.fiscal_line_ids
             )
 
             total_ibs_value = sum(record.fiscal_line_ids.mapped("ibs_value"))
