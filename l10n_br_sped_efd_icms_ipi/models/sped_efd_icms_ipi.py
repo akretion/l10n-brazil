@@ -1354,7 +1354,7 @@ class RegistroC170(models.Model):
             "VL_IPI": record.ipi_value,
             "CST_PIS": record.pis_cst_code,
             "VL_BC_PIS": record.pis_base,
-            "ALIQ_PIS": record.pis_percent,
+            "ALIQ_PIS_PERC": record.pis_percent,
             "QUANT_BC_PIS": record.qBCProd
             if hasattr(record, "qBCProd")
             else record.fiscal_quantity,  # TODO sure?
@@ -1362,7 +1362,7 @@ class RegistroC170(models.Model):
             "VL_PIS": record.pis_value,
             "CST_COFINS": record.cofins_cst_code,
             "VL_BC_COFINS": record.cofins_base,
-            "ALIQ_COFINS": record.cofins_percent,
+            "ALIQ_COFINS_PERC": record.cofins_percent,
             "QUANT_BC_COFINS": record.qBCProd
             if hasattr(record, "qBCProd")
             else record.fiscal_quantity,  # TODO sure?
@@ -2246,7 +2246,7 @@ class RegistroC500(models.Model):
             "COD_INF": "",  # Mapped in child C595 if needed
             "VL_PIS": record.amount_pis_value or 0.0,
             "VL_COFINS": record.amount_cofins_value or 0.0,
-            "TP_LIGACAO": getattr(record, "connection_type", ""),  # MISSING FIELD
+            "TPLIGACAO": getattr(record, "connection_type", ""),  # MISSING FIELD
             "COD_GRUPO_TENSAO": getattr(
                 record, "tension_group_code", ""
             ),  # MISSING FIELD
