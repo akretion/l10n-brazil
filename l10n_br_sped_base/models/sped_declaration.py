@@ -253,6 +253,13 @@ class SpedDeclaration(models.AbstractModel):
         else:
             file_name = f"{kind.upper()}-{self.name_get()[0][1]}.txt"
 
+        # O leiaute termina toda linha com CR LF, inclusive a ultima. Sem a
+        # quebra depois do |9999| o PVA recusa a importacao: "A ultima linha
+        # da escrituracao nao termina com caracter indicador de final de
+        # linha".
+        lines = text.replace("\r\n", "\n").rstrip("\n").split("\n")
+        text = "".join(f"{line}\r\n" for line in lines)
+
         return {
             "name": file_name,
             "res_model": self._name,
