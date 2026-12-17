@@ -21,11 +21,25 @@ class TestPaymentOrderInbound(CNABTestCommon):
         self._get_draft_payment_order(self.invoice_cef_240)
 
     def test_post_multiple_invoices_load_cnab_info(self):
-        """Post several invoices at once, mixing CNAB and non CNAB payment modes"""
+        """Load the CNAB info of several invoices at once, mixing CNAB and non
+        CNAB payment modes.
+
+        Posting does not load it: the own number (nosso numero) and the
+        payment lines are created with the boleto (generate_boleto_pdf), and
+        loading it again keeps them.
+        """
         cnab_invoices = self.invoice_cef_240 | self.invoice_itau_400
         invoices = cnab_invoices | self.invoice_cheque | self.invoice_without_pay_mode
         invoices.action_post()
         self.assertEqual(set(invoices.mapped("state")), {"posted"})
+        self.assertFalse(any(invoices.due_line_ids.mapped("own_number")))
+        self.assertFalse(
+            self.env["account.payment.line"].search_count(
+                [("move_line_id", "in", invoices.line_ids.ids)]
+            )
+        )
+
+        invoices.load_cnab_info()
         for invoice in cnab_invoices:
             inv_number = invoice.get_invoice_fiscal_number().split("/")[-1]
             due_lines = invoice.due_line_ids
@@ -42,12 +56,33 @@ class TestPaymentOrderInbound(CNABTestCommon):
         for invoice in self.invoice_cheque | self.invoice_without_pay_mode:
             self.assertFalse(any(invoice.due_line_ids.mapped("own_number")))
 
+        # printing the boleto again neither renumbers nor adds payment lines
+        own_numbers = cnab_invoices.due_line_ids.mapped("own_number")
+        payment_lines = self.env["account.payment.line"].search(
+            [("move_line_id", "in", cnab_invoices.due_line_ids.ids)]
+        )
+        # a new click is a new request: payment_line_count has no depends, so
+        # within one transaction its cached value would still be 0
+        self.env.invalidate_all()
+        invoices.load_cnab_info()
+        self.assertEqual(cnab_invoices.due_line_ids.mapped("own_number"), own_numbers)
+        self.assertEqual(
+            self.env["account.payment.line"].search(
+                [("move_line_id", "in", cnab_invoices.due_line_ids.ids)]
+            ),
+            payment_lines,
+        )
+
     def test_post_cnab_invoice_with_other_invoices(self):
-        """Post a CNAB invoice together with invoices without payment mode"""
+        """Post a CNAB invoice together with invoices without payment mode,
+        then print its boleto, which loads the CNAB info"""
         other_invoices = (
             self.invoice_without_pay_mode | self.invoice_without_pay_mode.copy()
         )
         (self.invoice_cef_240 | other_invoices).action_post()
+        self.assertFalse(any(self.invoice_cef_240.due_line_ids.mapped("own_number")))
+
+        self.invoice_cef_240.view_boleto_pdf()
         inv_number = self.invoice_cef_240.get_invoice_fiscal_number().split("/")[-1]
         self.assertEqual(
             self.invoice_cef_240.due_line_ids.mapped("document_number"),
