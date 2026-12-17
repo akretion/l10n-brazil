@@ -9,11 +9,13 @@ from enum import Enum
 from odoo import _, api, fields
 
 from odoo.addons.l10n_br_fiscal.constants.fiscal import (
+    CFOP_DESTINATION_EXPORT,
     CFOP_DESTINATION_EXTERNAL,
     DOCUMENT_ISSUER_COMPANY,
     EDOC_PURPOSE_COMPLEMENTAR,
     EDOC_PURPOSE_DEVOLUCAO,
     FINAL_CUSTOMER_NO,
+    FISCAL_IN,
     TAX_FRAMEWORK_SIMPLES,
     TAX_FRAMEWORK_SIMPLES_EX,
 )
@@ -386,6 +388,7 @@ class NFeLine(spec_models.StackedModel):
         self.ensure_one()
         return (
             self.icms_value > 0
+            and self.icms_destination_base
             and self.partner_id.ind_ie_dest == "9"
             and self.partner_id.state_id != self.company_id.state_id
             and self.partner_id.country_id == self.company_id.country_id
@@ -396,7 +399,6 @@ class NFeLine(spec_models.StackedModel):
             xsd_fields.remove("nfe40_ISSQN")
         else:
             xsd_fields.remove("nfe40_ICMS")
-            xsd_fields.remove("nfe40_II")
 
         if not self._nfe40_has_ICMSUFDest():
             xsd_fields.remove("nfe40_ICMSUFDest")
@@ -1060,13 +1062,96 @@ class NFeLine(spec_models.StackedModel):
             if tag_to_remove in xsd_fields:
                 xsd_fields.remove(tag_to_remove)
 
+        if not self._nfe_export_gibscbs() and "nfe40_gIBSCBS" in xsd_fields:
+            xsd_fields.remove("nfe40_gIBSCBS")
+
+    def _nfe_ibscbs_reductions(self):
+        """Return the rate reductions (pRedAliq of gRed) of IBS and CBS.
+
+        They are the reductions of the line IBS/CBS taxes. A line taxed at a
+        zero rate takes the reduction of its cClassTrib instead: with the
+        regular taxation (gTribRegular, e.g. 200022 for a sale to the ZFM)
+        the NT 2025.002 requires pIBSUF/pCBS to be 0, so the line taxes are
+        "IBS 0%"/"CBS 0%", while the cClassTrib still reduces the rate by
+        100% and gRed must say so (pAliqEfet stays 0).
+        """
+        self.ensure_one()
+        classification = self.tax_classification_id
+        ibs_reduction = self.ibs_reduction
+        if not ibs_reduction and not self.ibs_percent:
+            ibs_reduction = classification.tax_ibs_id.percent_reduction
+        cbs_reduction = self.cbs_reduction
+        if not cbs_reduction and not self.cbs_percent:
+            cbs_reduction = classification.tax_cbs_id.percent_reduction
+        return ibs_reduction, cbs_reduction
+
+    def _nfe_export_gibscbs(self):
+        """Return True when the line exports the gIBSCBS group.
+
+        A line with no IBS/CBS value still needs gIBSCBS when its rate is
+        reduced (gRed, e.g. CST 200 with a 100% reduction) or when its
+        cClassTrib requires the regular taxation (gTribRegular, e.g. 200022
+        for a sale to the ZFM and the 550 suspensions): both groups live
+        inside gIBSCBS. The monophase (620), credit transfer (800) and
+        period adjustment (811) CSTs use another branch of the choice.
+        """
+        self.ensure_one()
+        if not self.tax_classification_id or self.ibs_cst_id.code in (
+            "620",
+            "800",
+            "811",
+        ):
+            return False
+        return bool(
+            self.ibs_value
+            or self.cbs_value
+            or any(self._nfe_ibscbs_reductions())
+            or self.tax_classification_id.regular_taxation
+        )
+
+    def _nfe_ibscbs_base(self):
+        """Return vBC of gIBSCBS, the base shared by IBS and CBS.
+
+        It is the IBS base of the line, falling back to the CBS base so a
+        line set up with a CBS tax only still exports a base consistent with
+        gCBS. The fiscal engine zeroes the base of a tax with a zero rate and
+        handles percent_reduction as a base reduction: a line taxed by "IBS
+        0%"/"CBS 0%", or by a 100% reduced tax, gets a zero base, while
+        the NF-e needs the base of the operation all the same (gRed reduces
+        the rate, not the base, and gTribRegular is computed on vBC). The
+        base is then rebuilt like _compute_ibs does: the line amount with
+        its additional values, less its discount and, apart from imports,
+        less ICMS, ISSQN, PIS and COFINS.
+        """
+        self.ensure_one()
+        base = self.ibs_base or self.cbs_base
+        if base or not self._nfe_export_gibscbs():
+            return base
+        currency = self.currency_id or self.company_id.currency_id
+        tax = (
+            self.ibs_tax_id
+            or self.cbs_tax_id
+            or self.tax_classification_id.tax_ibs_id
+        )
+        base = currency.round(self.fiscal_price * self.fiscal_quantity)
+        if tax.tax_group_id.base_with_additional_values:
+            base += self.freight_value + self.insurance_value + self.other_value
+        base -= self.discount_value
+        if (
+            self.cfop_id.destination == CFOP_DESTINATION_EXPORT
+            and self.fiscal_operation_type == FISCAL_IN
+        ):
+            base += self.ii_value + self.ii_customhouse_charges
+        else:
+            base -= (
+                self.icms_value + self.issqn_value + self.pis_value + self.cofins_value
+            )
+        return currency.round(base)
+
     # Export nfe40_gIBSCBS
 
     def _export_tag_nfe_40_gibscbs(self, xsd_fields, class_obj, export_dict):
-        # vBC is the base shared by IBS and CBS: both are computed from the
-        # same cClassTrib, but fall back to the CBS base so a line set up
-        # with a CBS tax only still exports a base consistent with gCBS
-        export_dict["vBC"] = self.ibs_base or self.cbs_base
+        export_dict["vBC"] = self._nfe_ibscbs_base()
         export_dict["vIBS"] = self.ibs_value
 
     def _export_tag_nfe_40_gibsuf(self, xsd_fields, class_obj, export_dict):
@@ -1076,9 +1161,10 @@ class NFeLine(spec_models.StackedModel):
     def _export_tag_nfe_40_gibsuf_gred(self, xsd_fields, class_obj, export_dict):
         """gRed of the gIBSUF group (parent qualified hook: the gRed tag also
         exists inside gCBS with the CBS reduction instead)."""
-        if self.ibs_reduction:
-            export_dict["pRedAliq"] = self.ibs_reduction
-            export_dict["pAliqEfet"] = self.ibs_percent * (1 - self.ibs_reduction / 100)
+        ibs_reduction = self._nfe_ibscbs_reductions()[0]
+        if ibs_reduction:
+            export_dict["pRedAliq"] = ibs_reduction
+            export_dict["pAliqEfet"] = self.ibs_percent * (1 - ibs_reduction / 100)
 
     def _export_tag_nfe_40_gibsmun(self, xsd_fields, class_obj, export_dict):
         export_dict["pIBSMun"] = "0.0000"
@@ -1086,8 +1172,9 @@ class NFeLine(spec_models.StackedModel):
 
     def _export_tag_nfe_40_gibsmun_gred(self, xsd_fields, class_obj, export_dict):
         """gRed of the gIBSMun group (parent qualified hook)."""
-        if self.ibs_reduction:
-            export_dict["pRedAliq"] = self.ibs_reduction
+        ibs_reduction = self._nfe_ibscbs_reductions()[0]
+        if ibs_reduction:
+            export_dict["pRedAliq"] = ibs_reduction
             export_dict["pAliqEfet"] = "0.0000"
 
     def _export_tag_nfe_40_gcbs(self, xsd_fields, class_obj, export_dict):
@@ -1096,9 +1183,50 @@ class NFeLine(spec_models.StackedModel):
 
     def _export_tag_nfe_40_gcbs_gred(self, xsd_fields, class_obj, export_dict):
         """gRed of the gCBS group (parent qualified hook)."""
-        if self.cbs_reduction:
-            export_dict["pRedAliq"] = self.cbs_reduction
-            export_dict["pAliqEfet"] = self.cbs_percent * (1 - self.cbs_reduction / 100)
+        cbs_reduction = self._nfe_ibscbs_reductions()[1]
+        if cbs_reduction:
+            export_dict["pRedAliq"] = cbs_reduction
+            export_dict["pAliqEfet"] = self.cbs_percent * (1 - cbs_reduction / 100)
+
+    def _export_tag_nfe_40_gtribregular(self, xsd_fields, class_obj, export_dict):
+        """gTribRegular of the gIBSCBS group (NT 2025.002): how the line
+        would be taxed if the resolutory/suspensive condition of its
+        cClassTrib were not met (cClassTrib flagged "regular taxation", e.g.
+        200022, a sale to the ZFM, or the 550 suspensions).
+
+        The regular taxation is the company default tax classification (the
+        full taxation, 000001, with the reference rates), applied on the same
+        base as the line IBS/CBS (vBC of gIBSCBS). The IBS of the
+        municipality is exported at zero, like in gIBSMun.
+        """
+        if not self.tax_classification_id.regular_taxation:
+            return
+        regular = self.company_id.tax_classification_id
+        if regular:
+            ibs_tax, cbs_tax = regular.tax_ibs_id, regular.tax_cbs_id
+            ibs_percent = ibs_tax.percent_amount * (
+                1 - ibs_tax.percent_reduction / 100
+            )
+            cbs_percent = cbs_tax.percent_amount * (
+                1 - cbs_tax.percent_reduction / 100
+            )
+            regular_code = regular.code_unmasked or regular.code
+        else:
+            # no default classification: the nominal rates of the line,
+            # before its reduction, with the full taxation
+            ibs_percent, cbs_percent = self.ibs_percent, self.cbs_percent
+            regular_code = "000001"
+        currency = self.currency_id or self.company_id.currency_id
+        base = self._nfe_ibscbs_base()
+        # the first 3 digits of a cClassTrib are its CST
+        export_dict["CSTReg"] = regular_code[:3]
+        export_dict["cClassTribReg"] = regular_code
+        export_dict["pAliqEfetRegIBSUF"] = ibs_percent
+        export_dict["vTribRegIBSUF"] = currency.round(base * ibs_percent / 100)
+        export_dict["pAliqEfetRegIBSMun"] = 0.0
+        export_dict["vTribRegIBSMun"] = 0.0
+        export_dict["pAliqEfetRegCBS"] = cbs_percent
+        export_dict["vTribRegCBS"] = currency.round(base * cbs_percent / 100)
 
     # TODO Export nfe40_gIBSCBSMono (monophase, CST 620): it needs the
     # ad rem rates and the monophase amounts, which the fiscal engine does
