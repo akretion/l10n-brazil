@@ -553,6 +553,8 @@ class Tax(models.Model):
                     and operation_line.fiscal_operation_id.fiscal_type != "return_in"
                 )
             )
+            and operation_line.fiscal_operation_id.fiscal_type
+            not in ("return_out", "sale_refund")
         ):
             icms_tax_difal, _ = company.icms_regulation_id.map_tax_def_icms_difal(
                 company,
@@ -595,6 +597,9 @@ class Tax(models.Model):
             # Without a destination internal rule there is no DIFAL to charge
             if not icms_tax_difal:
                 difal_icms_base = difal_value = 0.00
+
+            if difal_value < 0.0:
+                difal_value = 0.0
 
             # Difal - Sharing Percent
             date_year = fields.Date.today().year
