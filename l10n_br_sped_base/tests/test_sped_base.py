@@ -208,6 +208,37 @@ class TestSpedBase(TransactionCase, FakeModelLoader):
             # the assertion above really distinguishes the two
             self.assertIsNot(field, spec._fields[name])
 
+    def test_register_line_drops_the_characters_the_layout_forbids(self):
+        """Nem "|" nem caractere de controle chegam ao arquivo.
+
+        Item 2.2.2 do leiaute: um campo (C) aceita a tabela ASCII menos o
+        pipe, que e o delimitador, e os nao-imprimiveis. Os dois chegam do
+        cadastro -- razao social gravada como "FULANO | CIDADE-UF", observacao
+        colada com quebra de linha -- e cada um corrompe o registro de um
+        jeito: o pipe empurra todos os campos seguintes uma posicao para a
+        frente, o caractere de controle parte a linha em duas.
+        """
+        def first_line():
+            sped = StringIO()
+            self.declaration._generate_register_text(
+                sped, "9", [0], defaultdict(int)
+            )
+            return sped.getvalue().splitlines()[0]
+
+        self.declaration.NOME = "ACME SAO PAULO SP com quebra"
+        clean = first_line()
+
+        self.declaration.NOME = "ACME | SAO PAULO - SP\ncom quebra"
+        dirty = first_line()
+
+        self.assertNotIn("\n", dirty)
+        self.assertIn("ACME   SAO PAULO - SP com quebra", dirty)
+        self.assertEqual(
+            len(dirty.split("|")),
+            len(clean.split("|")),
+            "o pipe do cadastro deslocou os campos do registro",
+        )
+
     def test_generate_sped(self):
         sped = self.declaration._generate_sped_text()
         with open(self.file_path, encoding=SPED_ENCODING) as f:
@@ -255,8 +286,14 @@ class TestSpedBase(TransactionCase, FakeModelLoader):
         mixin_instance = self.env["l10n_br_sped.fake.9.0000"]
 
         # --- Monetary ---
+        # Item 2.2.4 do leiaute: virgula como separador decimal e as duas
+        # casas que o campo monetario declara. Estas asserttivas guardavam a
+        # repr do float ("789.123"), que e como o VL_ITEM de R$ 1.594,84 saia
+        # do arquivo escrito "1594.8400000000001".
         mock_monetary_field = mock.Mock()
         mock_monetary_field.type = "monetary"
+        # um Mock responde qualquer atributo com outro Mock, verdadeiro
+        mock_monetary_field.sped_required = False
 
         self.assertEqual(
             mixin_instance._format_field_value(mock_monetary_field, 789.123),
@@ -276,8 +313,18 @@ class TestSpedBase(TransactionCase, FakeModelLoader):
             "-15,50",
         )
         self.assertEqual(
+            mixin_instance._format_field_value(mock_monetary_field, 1594.8400000000001),
+            "1594,84",
+        )
+        self.assertEqual(
             mixin_instance._format_field_value(mock_monetary_field, 0.0),
             "",
+        )
+        # campo obrigatorio (O) do leiaute nao sai vazio
+        mock_monetary_field.sped_required = True
+        self.assertEqual(
+            mixin_instance._format_field_value(mock_monetary_field, 0.0),
+            "0,00",
         )
 
         # --- Float ---
@@ -304,6 +351,7 @@ class TestSpedBase(TransactionCase, FakeModelLoader):
         # --- Integer ---
         mock_integer_field = mock.Mock()
         mock_integer_field.type = "integer"
+        mock_integer_field.sped_required = False
         self.assertEqual(
             mixin_instance._format_field_value(mock_integer_field, 123),
             "123",
@@ -312,10 +360,16 @@ class TestSpedBase(TransactionCase, FakeModelLoader):
             mixin_instance._format_field_value(mock_integer_field, 0),
             "",
         )
+        mock_integer_field.sped_required = True
+        self.assertEqual(
+            mixin_instance._format_field_value(mock_integer_field, 0),
+            "0",
+        )
 
         # --- Test Char field formatting ---
         mock_char_field = mock.Mock()
         mock_char_field.type = "char"
+        mock_char_field.size = None  # o campo nao declara limite proprio
         self.assertEqual(
             mixin_instance._format_field_value(
                 mock_char_field,
@@ -326,6 +380,19 @@ class TestSpedBase(TransactionCase, FakeModelLoader):
         self.assertEqual(
             mixin_instance._format_field_value(mock_char_field, False),
             "",
+        )
+        # Item 2.2.3: sem indicacao distinta, um campo (C) para em 255
+        self.assertEqual(
+            len(mixin_instance._format_field_value(mock_char_field, "a" * 400)),
+            255,
+        )
+        # e o registro que declara um limite menor manda nele
+        mock_sized_field = mock.Mock()
+        mock_sized_field.type = "char"
+        mock_sized_field.size = 10
+        self.assertEqual(
+            mixin_instance._format_field_value(mock_sized_field, "a" * 400),
+            "a" * 10,
         )
 
         # --- Test Date field formatting ---
@@ -510,7 +577,8 @@ class TestSpedBase(TransactionCase, FakeModelLoader):
                 "|I015|DATA_BLOCO_I_LINE_3|...|",
                 "|I990|CLOSE_BLOCO_I|...|",
             ]
-            self.assertEqual(content_i, "\n".join(expected_content_i_lines))
+            # o arquivo termina toda linha com CR LF (sped_declaration)
+            self.assertEqual(content_i, "\r\n".join(expected_content_i_lines))
 
             # Check Bloco J
             att_j = attachments.filtered(
@@ -524,7 +592,7 @@ class TestSpedBase(TransactionCase, FakeModelLoader):
                 "|J930|DATA_BLOCO_J_LINE_2|...|",
                 "|J990|CLOSE_BLOCO_J|...|",
             ]
-            self.assertEqual(content_j, "\n".join(expected_content_j_lines))
+            self.assertEqual(content_j, "\r\n".join(expected_content_j_lines))
 
             # Check Bloco C
             att_c = attachments.filtered(
@@ -539,7 +607,7 @@ class TestSpedBase(TransactionCase, FakeModelLoader):
                 "|C100|DATA_BLOCO_C_LINE_3|...|",
                 "|C990|CLOSE_BLOCO_C|...|",
             ]
-            self.assertEqual(content_c, "\n".join(expected_content_c_lines))
+            self.assertEqual(content_c, "\r\n".join(expected_content_c_lines))
 
             # Test _create_sped_attachment directly
             single_attachment_val = declaration._create_sped_attachment(
@@ -901,9 +969,11 @@ class TestSpedBase(TransactionCase, FakeModelLoader):
         text = "|P200|1|DISCRIMINA\u00c7\u00c3O DA RECEITA BRUTA||\n"
         vals = self.declaration._create_sped_attachment(text)
         stored = base64.b64decode(vals["datas"])
-        self.assertEqual(stored, text.encode("iso-8859-1"))
+        # the attachment ends every line with CR LF
+        expected = text.replace("\n", "\r\n")
+        self.assertEqual(stored, expected.encode("iso-8859-1"))
         # one byte per accented character, no utf-8 marker in the Latin range
-        self.assertEqual(len(stored), len(text))
+        self.assertEqual(len(stored), len(expected))
         self.assertNotIn(b"\xc3\x87", stored)
 
     def test_character_outside_latin1_does_not_abort(self):
@@ -911,7 +981,8 @@ class TestSpedBase(TransactionCase, FakeModelLoader):
         text = "|I250|Taxa \u20ac de servico|\n"
         vals = self.declaration._create_sped_attachment(text)
         stored = base64.b64decode(vals["datas"])
-        self.assertEqual(len(stored), len(text))
+        # one byte per character, with the CR LF line end
+        self.assertEqual(len(stored), len(text.replace("\n", "\r\n")))
         self.assertIn(b"?", stored)
 
     def test_import_reads_latin1(self):
