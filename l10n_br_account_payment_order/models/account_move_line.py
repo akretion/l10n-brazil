@@ -6,7 +6,8 @@
 
 from fractions import Fraction
 
-from odoo import api, fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 
 from ..constants import (
     BR_CODES_PAYMENT_ORDER,
@@ -251,7 +252,10 @@ class AccountMoveLine(models.Model):
         valor negativo ou fracionado e a soma IBS+CBS de cada parcela nunca
         supera o seu residual. Concentrar a diferença de arredondamento na
         ÚLTIMA parcela informada, como fazia a implementação anterior, podia
-        gerar valor negativo (ou fracionado) justamente nela.
+        gerar valor negativo (ou fracionado) justamente nela. Se os alvos de
+        IBS e CBS arredondados superarem juntos o residual informado, fechar
+        os dois totais e o teto por parcela é impossível: o método levanta
+        UserError em vez de reduzir um dos tributos em silêncio.
         """
         installments = self._split_payment_installments()
         total_installments = sum(installments.mapped("amount_currency"))
@@ -263,7 +267,11 @@ class AccountMoveLine(models.Model):
         # account_payment_order: amount_residual_currency). O rateio é
         # calculado na menor unidade da moeda (centavos, no BRL) para que
         # nenhuma decisão de centavo dependa de erro de ponto flutuante.
-        unit = 10 ** (self.currency_id.decimal_places or 2)
+        # decimal_places é 0 nas moedas sem casas decimais (rounding >= 1
+        # no res.currency): um `or 2` escalaria essas moedas como se
+        # tivessem centavos. None (campo não calculado) cai no padrão 2.
+        decimal_places = self.currency_id.decimal_places
+        unit = 10 ** (2 if decimal_places is None else decimal_places)
         residuals = [
             int(round(installment.amount_residual_currency * unit))
             for installment in installments
@@ -302,6 +310,26 @@ class AccountMoveLine(models.Model):
         apportioned_cbs = self._split_payment_apportion_cents(
             cbs_target, weights, cbs_caps
         )
+        if sum(apportioned_ibs) != ibs_target or sum(apportioned_cbs) != cbs_target:
+            # Os alvos de IBS e CBS, arredondados uma única vez, superam
+            # juntos o residual informado: fechar os dois totais E o teto
+            # por parcela (X1) é impossível. Reduzir um dos tributos em
+            # silêncio esconderia o conflito e exportaria valor errado —
+            # sinaliza a alocação não suportada antes da exportação.
+            raise UserError(
+                _(
+                    "The split payment apportionment cannot allocate the "
+                    "document totals over the informed installments: the "
+                    "rounded IBS and CBS targets (%(ibs)s + %(cbs)s) exceed "
+                    "the informed amount (%(informed)s), so one tax would "
+                    "have to be silently reduced to respect the per-title "
+                    "limit. Review the document totals or the installments "
+                    "before generating the remittance file.",
+                    ibs=ibs_target / unit,
+                    cbs=cbs_target / unit,
+                    informed=residual_total / unit,
+                )
+            )
         position = installments.ids.index(self.id)
         return apportioned_ibs[position] / unit, apportioned_cbs[position] / unit
 
@@ -318,7 +346,9 @@ class AccountMoveLine(models.Model):
         maior diferença entre a cota exata e o já rateado dentre as que
         ainda têm folga. O resultado é sempre inteiro, nunca negativo para
         ``target`` não negativo, e soma exatamente ``target`` sempre que a
-        soma dos tetos o permite. Totais negativos (fora dos casos de
+        soma dos tetos o permite; quando não permite, soma menos que o
+        alvo e o chamador levanta UserError (nunca reduz em silêncio).
+        Totais negativos (fora dos casos de
         tributo) são rateados pelo valor absoluto e negados no final.
         """
         count = len(weights)
