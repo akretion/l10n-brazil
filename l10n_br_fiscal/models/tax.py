@@ -586,15 +586,26 @@ class Tax(models.Model):
             # Difal - Base: the same single base for origin and destination
             # (LC 87/1996, art. 13, X), grossed up in some states (par. 7)
             difal_icms_base = tax_dict.get("base")
-            if partner.state_id.code in ICMS_DIFAL_INSIDE_BASE:
-                difal_icms_base = currency.round(
-                    difal_icms_base / (1 - ((icms_dest_perc + icmsfcp_perc) / 100))
-                )
 
             # Difal - Value (Conv. ICMS 236/2021, cl. 2, par. 1)
             difal_value = currency.round(
                 difal_icms_base * ((icms_dest_perc - icms_origin_perc) / 100)
             )
+
+            if partner.state_id.code in ICMS_DIFAL_INSIDE_BASE:
+                # The grossed-up base leaves the origin ICMS out, because the
+                # SEFAZ checks vICMSUFDest = vBCUFDest x pICMSUFDest -
+                # vBC x pICMSInter (rejection 815). Grossing up the whole
+                # operation value gives the same DIFAL with a base the SEFAZ
+                # rejects.
+                icms_origin_value = tax_dict.get("tax_value")
+                difal_icms_base = currency.round(
+                    (difal_icms_base - icms_origin_value)
+                    / (1 - ((icms_dest_perc + icmsfcp_perc) / 100))
+                )
+                difal_value = currency.round(
+                    difal_icms_base * (icms_dest_perc / 100) - icms_origin_value
+                )
 
             # Without a destination internal rule there is no DIFAL to charge
             if not icms_tax_difal:

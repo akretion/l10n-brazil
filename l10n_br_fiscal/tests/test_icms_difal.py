@@ -57,15 +57,15 @@ class TestIcmsDifal(TransactionCase):
             }
         )
 
-    def _compute(self, taxes, partner):
+    def _compute(self, taxes, partner, price=100.0):
         return taxes.compute_taxes(
             company=self.company,
             partner=partner,
             product=self.env.ref("product.product_product_12"),
-            price_unit=100.0,
+            price_unit=price,
             quantity=1.0,
             uom_id=self.env.ref("uom.product_uom_unit"),
-            fiscal_price=100.0,
+            fiscal_price=price,
             fiscal_quantity=1.0,
             uot_id=self.env.ref("uom.product_uom_unit"),
             discount_value=0.0,
@@ -108,29 +108,53 @@ class TestIcmsDifal(TransactionCase):
         self.assertAlmostEqual(taxes["icms"]["tax_value"], 12.00, places=2)
         self.assertAlmostEqual(taxes["icms"]["icms_dest_value"], 0.00, places=2)
 
-    def test_difal_non_taxpayer_inside_base(self):
-        """Non-taxpayer in MG: single base grossed up with rate and FCP.
+    def assertSefazDifal(self, icms, interstate_icms):
+        """vICMSUFDest = vBCUFDest x pICMSUFDest - vBC x pICMSInter (815)."""
+        self.assertAlmostEqual(
+            icms["icms_dest_base"] * icms["icms_dest_perc"] / 100 - interstate_icms,
+            icms["icms_dest_value"],
+            places=2,
+        )
 
-        With FCP: base = 100.00 / (1 - 0.18 - 0.02) = 125.00;
-        DIFAL = 125.00 x (18% - 12%) = 7.50; FCP = 125.00 x 2% = 2.50.
-        Without FCP: base = 100.00 / (1 - 0.18) = 121.951... = 121.95;
-        DIFAL = 121.95 x 6% = 7.317 = 7.32.
+    def test_difal_non_taxpayer_inside_base(self):
+        """Non-taxpayer in MG: base grossed up without the origin ICMS.
+
+        With FCP: base = (100.00 - 12.00) / (1 - 0.18 - 0.02) = 110.00;
+        DIFAL = 110.00 x 18% - 12.00 = 7.80; FCP = 110.00 x 2% = 2.20.
+        Without FCP: base = 88.00 / (1 - 0.18) = 107.317... = 107.32;
+        DIFAL = 107.32 x 18% - 12.00 = 7.3176 = 7.32.
         """
         taxes = self._compute(
             self.tax_icms_12 | self.tax_icmsfcp_2, self.mg_non_taxpayer
         )
         self.assertAlmostEqual(taxes["icms"]["tax_value"], 12.00, places=2)
         self.assertAlmostEqual(taxes["icms"]["icms_dest_perc"], 18.0, places=2)
-        self.assertAlmostEqual(taxes["icms"]["icms_dest_base"], 125.00, places=2)
-        self.assertAlmostEqual(taxes["icms"]["icms_dest_value"], 7.50, places=2)
+        self.assertAlmostEqual(taxes["icms"]["icms_dest_base"], 110.00, places=2)
+        self.assertAlmostEqual(taxes["icms"]["icms_dest_value"], 7.80, places=2)
         self.assertAlmostEqual(taxes["icms"]["icms_origin_value"], 0.00, places=2)
         self.assertAlmostEqual(taxes["icms"]["icms_sharing_percent"], 100.0, places=2)
-        self.assertAlmostEqual(taxes["icmsfcp"]["base"], 125.00, places=2)
-        self.assertAlmostEqual(taxes["icmsfcp"]["tax_value"], 2.50, places=2)
+        self.assertAlmostEqual(taxes["icmsfcp"]["base"], 110.00, places=2)
+        self.assertAlmostEqual(taxes["icmsfcp"]["tax_value"], 2.20, places=2)
+        self.assertSefazDifal(taxes["icms"], 12.00)
 
         taxes = self._compute(self.tax_icms_12, self.mg_non_taxpayer)
-        self.assertAlmostEqual(taxes["icms"]["icms_dest_base"], 121.95, places=2)
+        self.assertAlmostEqual(taxes["icms"]["icms_dest_base"], 107.32, places=2)
         self.assertAlmostEqual(taxes["icms"]["icms_dest_value"], 7.32, places=2)
+        self.assertSefazDifal(taxes["icms"], 12.00)
+
+    def test_difal_non_taxpayer_inside_base_rejected_815(self):
+        """MG NF-e rejected with 815: 3,524.00 at 12% to a non-taxpayer.
+
+        The SEFAZ computed 4,297.56 x 18% - 422.88 = 350.68 from the base
+        3,524.00 / 0.82 = 4,297.56. The base must be
+        (3,524.00 - 422.88) / 0.82 = 3,781.85, giving the same DIFAL:
+        3,781.85 x 18% - 422.88 = 257.85.
+        """
+        taxes = self._compute(self.tax_icms_12, self.mg_non_taxpayer, price=3524.0)
+        self.assertAlmostEqual(taxes["icms"]["tax_value"], 422.88, places=2)
+        self.assertAlmostEqual(taxes["icms"]["icms_dest_base"], 3781.85, places=2)
+        self.assertAlmostEqual(taxes["icms"]["icms_dest_value"], 257.85, places=2)
+        self.assertSefazDifal(taxes["icms"], 422.88)
 
     def test_difal_non_taxpayer_simple_base(self):
         """Non-taxpayer in PE: the operation value is the base.
