@@ -627,8 +627,8 @@ class TestPaymentOrderInbound(CNABTestCommon):
         """Rateio do IBS/CBS do Documento Fiscal entre as parcelas do título.
 
         O CBS/IBS Informado é do TÍTULO e não do Documento Fiscal: cada boleto
-        leva a mesma Chave do DF-e com o tributo da sua parcela - as n-1
-        primeiras com o rateio arredondado e a ÚLTIMA com a diferença do total -
+        leva a mesma Chave do DF-e com o tributo da sua parcela - rateado em
+        centavos inteiros, de forma que a soma dos títulos feche o total -
         porque a soma do CBS e do IBS não pode ser superior ao valor nominal do
         título, código 'X1' do Layout Padrão Febraban 240 posições V11.0, veja
         https://github.com/OCA/l10n-brazil/issues/5146 . A conta é testada sem o
@@ -671,10 +671,17 @@ class TestPaymentOrderInbound(CNABTestCommon):
         proportional_cbs = installments[0].currency_id.round(
             total_cbs_value * installments[0].amount_currency / total_installments
         )
-        self.assertEqual(apportioned_ibs[0], proportional_ibs)
-        self.assertEqual(apportioned_cbs[0], proportional_cbs)
-        self.assertEqual(apportioned_ibs[1], total_ibs_value - proportional_ibs)
-        self.assertEqual(apportioned_cbs[1], total_cbs_value - proportional_cbs)
+        # A comparação é monetária (2 casas): o rateio em centavos inteiros
+        # não reproduz o erro binário do cálculo em ponto flutuante, embora
+        # o valor seja o mesmo
+        self.assertAlmostEqual(apportioned_ibs[0], proportional_ibs, places=2)
+        self.assertAlmostEqual(apportioned_cbs[0], proportional_cbs, places=2)
+        self.assertAlmostEqual(
+            apportioned_ibs[1], total_ibs_value - proportional_ibs, places=2
+        )
+        self.assertAlmostEqual(
+            apportioned_cbs[1], total_cbs_value - proportional_cbs, places=2
+        )
 
     def test_payment_line_split_payment_partial_payment(self):
         """Rateio reduz o tributo na proporção do recebimento parcial.
@@ -724,16 +731,19 @@ class TestPaymentOrderInbound(CNABTestCommon):
         ]
 
         # O total informado é proporcional ao que resta dos títulos (a parte já
-        # recebida não é informada de novo)
+        # recebida não é informada de novo). Como cada parcela é informada em
+        # centavos inteiros, a soma fecha o total proporcional arredondado uma
+        # única vez: a diferença para o valor sem arredondamento é de no
+        # máximo meio centavo, daí a tolerância de um centavo
         self.assertAlmostEqual(
             sum(ibs_value for ibs_value, _cbs_value in apportionments),
             total_ibs_value * sum(proportions),
-            places=2,
+            delta=0.01,
         )
         self.assertAlmostEqual(
             sum(cbs_value for _ibs_value, cbs_value in apportionments),
             total_cbs_value * sum(proportions),
-            places=2,
+            delta=0.01,
         )
         # Cada título leva o tributo na proporção do seu residual, sem passar do
         # valor do título
