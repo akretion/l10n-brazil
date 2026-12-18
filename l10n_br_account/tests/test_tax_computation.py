@@ -315,6 +315,95 @@ class TestBrazilianTaxComputation(TransactionCase):
             "price_subtotal should match fiscal_amount_untaxed",
         )
 
+    def _imported_split_ipi_tax(self):
+        fiscal_group = self.env.ref("l10n_br_fiscal.tax_group_ipi")
+        group = self.env["account.tax.group"].search(
+            [
+                ("company_id", "=", self.company.id),
+                ("fiscal_tax_group_id", "=", fiscal_group.id),
+            ],
+            limit=1,
+        )
+        if not group:
+            group = self.env["account.tax.group"].create(
+                {
+                    "name": fiscal_group.name,
+                    "company_id": self.company.id,
+                    "country_id": self.env.ref("base.br").id,
+                    "fiscal_tax_group_id": fiscal_group.id,
+                }
+            )
+        base_vals = {"repartition_type": "base", "factor_percent": 100}
+        tax_vals = {"repartition_type": "tax"}
+        return self.env["account.tax"].create(
+            {
+                "name": "Imported split IPI",
+                "amount_type": "percent",
+                "amount": 0.0,
+                "type_tax_use": "purchase",
+                "company_id": self.company.id,
+                "tax_group_id": group.id,
+                "deductible": False,
+                "invoice_repartition_line_ids": [
+                    Command.create(base_vals),
+                    Command.create({**tax_vals, "factor_percent": 50}),
+                    Command.create({**tax_vals, "factor_percent": 50}),
+                ],
+                "refund_repartition_line_ids": [
+                    Command.create(base_vals),
+                    Command.create({**tax_vals, "factor_percent": 50}),
+                    Command.create({**tax_vals, "factor_percent": 50}),
+                ],
+            }
+        )
+
+    def test_07_imported_taxes_with_split_repartition_lines(self):
+        """A tax split on two repartition lines keeps each share and adds once."""
+        account_tax = self._imported_split_ipi_tax()
+        result = account_tax.compute_all(
+            price_unit=100.0,
+            currency=self.company.currency_id,
+            quantity=1.0,
+            product=self.product_a,
+            partner=self.partner,
+            imported_taxes={
+                "ipi": {
+                    "name": "IPI",
+                    "tax_domain": "ipi",
+                    "fiscal_tax_id": self.env.ref("l10n_br_fiscal.tax_ipi_3_25").id,
+                    "tax_include": False,
+                    "tax_withholding": False,
+                    "base": 100.0,
+                    "tax_value": 10.0,
+                }
+            },
+        )
+        self.assertEqual(len(result["taxes"]), 2)
+        self.assertEqual(
+            sorted(round(tax["amount"], 2) for tax in result["taxes"]),
+            [5.0, 5.0],
+        )
+        self.assertEqual(
+            [round(tax["base"], 2) for tax in result["taxes"]],
+            [100.0, 100.0],
+        )
+        self.assertAlmostEqual(result["total_included"], 110.0, places=2)
+
+        # An empty payload from the file is authoritative: clear native amounts.
+        account_tax.amount = 10.0
+        result = account_tax.compute_all(
+            price_unit=100.0,
+            currency=self.company.currency_id,
+            quantity=1.0,
+            product=self.product_a,
+            partner=self.partner,
+            imported_taxes={},
+        )
+        self.assertTrue(
+            all(not tax["amount"] and not tax["base"] for tax in result["taxes"])
+        )
+        self.assertAlmostEqual(result["total_included"], 100.0, places=2)
+
 
 @tagged("post_install", "-at_install")
 class TestTaxComputationEdgeCases(TransactionCase):
