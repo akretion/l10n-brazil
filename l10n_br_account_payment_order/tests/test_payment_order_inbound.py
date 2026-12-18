@@ -4,6 +4,8 @@
 # @author Luis Felipe Mileo <mileo@kmee.com.br>
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 
+from fractions import Fraction
+
 from odoo import fields
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests import tagged
@@ -20,6 +22,46 @@ SPLIT_PAYMENT_DOCUMENT_KEY = "35260647906085000135550010000012341000012341"
 
 @tagged("post_install", "-at_install")
 class TestPaymentOrderInbound(CNABTestCommon):
+    def _money_cents(self, value):
+        """Converte um valor monetário para centavos inteiros exatos.
+
+        Antes de converter, verifica a quantização: o valor precisa estar
+        a menos de 1e-6 de um número inteiro de centavos (só o ruído de
+        representação binária é tolerado — ex.: 0.47000000000000003 são
+        47 centavos; 0.465 não é um valor monetário válido aqui).
+        """
+        cents = value * 100
+        self.assertAlmostEqual(
+            cents,
+            round(cents),
+            delta=1e-6,
+            msg=f"{value} is not quantized in whole cents",
+        )
+        return int(round(cents))
+
+    def _assert_money_cents(self, value, expected_cents):
+        """Compara um valor monetário com o esperado, em centavos exatos."""
+        self.assertEqual(self._money_cents(value), expected_cents)
+
+    @staticmethod
+    def _proportional_target_cents(total_value, part_value, whole_value):
+        """Alvo proporcional em centavos, derivado de forma independente.
+
+        Derivação com frações exatas sobre centavos inteiros e
+        arredondamento metade-para-cima (R$ 1,395 -> 140 centavos, nunca
+        139): não usa o rateio, não usa round() de float (que é
+        metade-para-o-par: daria 12 para a fração exata de 12,5 centavos,
+        onde o metade-para-cima exige 13) e não usa currency.round, para
+        o esperado não vir da implementação.
+        """
+        total_cents = int(round(total_value * 100))
+        part_cents = int(round(part_value * 100))
+        whole_cents = int(round(whole_value * 100))
+        exact = Fraction(total_cents * part_cents, whole_cents)
+        if exact >= 0:
+            return int(exact + Fraction(1, 2))
+        return -int(-exact + Fraction(1, 2))
+
     def test_invoice_button_add_to_pay_order(self):
         """Test Invoice Button to Add to a payment order"""
         self.pay_mode_cef.auto_create_payment_order = False
@@ -663,24 +705,27 @@ class TestPaymentOrderInbound(CNABTestCommon):
         # fica com a diferença do arredondamento das anteriores)
         self.assertAlmostEqual(sum(apportioned_ibs), total_ibs_value, places=2)
         self.assertAlmostEqual(sum(apportioned_cbs), total_cbs_value, places=2)
-        # Cada parcela leva a parte proporcional ao seu valor
+        # Cada parcela leva a parte proporcional ao seu valor. A comparação
+        # é em centavos exatos, com o esperado derivado de forma
+        # independente (_proportional_target_cents): a primeira parcela
+        # fica com o alvo proporcional arredondado uma única vez e a
+        # segunda com o restante do total, sem tolerância
         total_installments = sum(installments.mapped("amount_currency"))
-        proportional_ibs = installments[0].currency_id.round(
-            total_ibs_value * installments[0].amount_currency / total_installments
+        proportional_ibs_cents = self._proportional_target_cents(
+            total_ibs_value, installments[0].amount_currency, total_installments
         )
-        proportional_cbs = installments[0].currency_id.round(
-            total_cbs_value * installments[0].amount_currency / total_installments
+        proportional_cbs_cents = self._proportional_target_cents(
+            total_cbs_value, installments[0].amount_currency, total_installments
         )
-        # A comparação é monetária (2 casas): o rateio em centavos inteiros
-        # não reproduz o erro binário do cálculo em ponto flutuante, embora
-        # o valor seja o mesmo
-        self.assertAlmostEqual(apportioned_ibs[0], proportional_ibs, places=2)
-        self.assertAlmostEqual(apportioned_cbs[0], proportional_cbs, places=2)
-        self.assertAlmostEqual(
-            apportioned_ibs[1], total_ibs_value - proportional_ibs, places=2
+        self._assert_money_cents(apportioned_ibs[0], proportional_ibs_cents)
+        self._assert_money_cents(apportioned_cbs[0], proportional_cbs_cents)
+        self._assert_money_cents(
+            apportioned_ibs[1],
+            int(round(total_ibs_value * 100)) - proportional_ibs_cents,
         )
-        self.assertAlmostEqual(
-            apportioned_cbs[1], total_cbs_value - proportional_cbs, places=2
+        self._assert_money_cents(
+            apportioned_cbs[1],
+            int(round(total_cbs_value * 100)) - proportional_cbs_cents,
         )
 
     def test_payment_line_split_payment_partial_payment(self):
@@ -731,19 +776,30 @@ class TestPaymentOrderInbound(CNABTestCommon):
         ]
 
         # O total informado é proporcional ao que resta dos títulos (a parte já
-        # recebida não é informada de novo). Como cada parcela é informada em
-        # centavos inteiros, a soma fecha o total proporcional arredondado uma
-        # única vez: a diferença para o valor sem arredondamento é de no
-        # máximo meio centavo, daí a tolerância de um centavo
-        self.assertAlmostEqual(
-            sum(ibs_value for ibs_value, _cbs_value in apportionments),
-            total_ibs_value * sum(proportions),
-            delta=0.01,
+        # recebida não é informada de novo) e fecha exatamente o alvo
+        # proporcional arredondado uma única vez. A comparação é em
+        # centavos exatos, com o alvo derivado de forma independente a
+        # partir dos residuais em centavos: sem tolerância
+        residual_total = sum(
+            installment.amount_residual_currency for installment in installments
         )
-        self.assertAlmostEqual(
-            sum(cbs_value for _ibs_value, cbs_value in apportionments),
-            total_cbs_value * sum(proportions),
-            delta=0.01,
+        self.assertEqual(
+            sum(
+                self._money_cents(ibs_value)
+                for ibs_value, _cbs_value in apportionments
+            ),
+            self._proportional_target_cents(
+                total_ibs_value, residual_total, total_installments
+            ),
+        )
+        self.assertEqual(
+            sum(
+                self._money_cents(cbs_value)
+                for _ibs_value, cbs_value in apportionments
+            ),
+            self._proportional_target_cents(
+                total_cbs_value, residual_total, total_installments
+            ),
         )
         # Cada título leva o tributo na proporção do seu residual, sem passar do
         # valor do título
