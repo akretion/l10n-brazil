@@ -15,3 +15,10 @@
 5.  **Valide o CT-e, verifique os dados do XML e envie para a SEFAZ:**
     - Após preencher todos os dados necessários, valide o CT-e e envie
       para a SEFAZ.
+
+## Campos extras
+
+A aba *CT-e Extras* é gerada a partir do leiaute e reúne os campos do CT-e
+que as demais abas ainda não exibem (informações adicionais, grupos raros etc.).
+Ela aparece somente nos documentos do tipo CT-e (modelo 57) e não altera as
+demais abas.
