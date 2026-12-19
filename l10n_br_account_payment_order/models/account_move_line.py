@@ -4,7 +4,10 @@
 # @author Magno Costa <magno.costa@akretion.com.br>
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 
-from odoo import api, fields, models
+from fractions import Fraction
+
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 
 from ..constants import (
     BR_CODES_PAYMENT_ORDER,
@@ -242,9 +245,17 @@ class AccountMoveLine(models.Model):
         posições V11.0. O rateio é
         linear pelo valor das parcelas e, quando a parcela já tiver recebimento
         parcial, o tributo é reduzido na mesma proporção do residual (que é o
-        valor do título informado no arquivo). As n-1 primeiras parcelas ficam
-        com o valor arredondado e a ÚLTIMA com a diferença das anteriores, para
-        a soma dos títulos fechar o que cabe às parcelas informadas.
+        valor do título informado no arquivo). O rateio é feito em centavos
+        inteiros, pelo método dos maiores restos (veja
+        _split_payment_apportion_cents): a soma das parcelas fecha exatamente
+        o total que cabe às parcelas informadas, nenhuma parcela fica com
+        valor negativo ou fracionado e a soma IBS+CBS de cada parcela nunca
+        supera o seu residual. Concentrar a diferença de arredondamento na
+        ÚLTIMA parcela informada, como fazia a implementação anterior, podia
+        gerar valor negativo (ou fracionado) justamente nela. Se os alvos de
+        IBS e CBS arredondados superarem juntos o residual informado, fechar
+        os dois totais e o teto por parcela é impossível: o método levanta
+        UserError em vez de reduzir um dos tributos em silêncio.
         """
         installments = self._split_payment_installments()
         total_installments = sum(installments.mapped("amount_currency"))
@@ -253,36 +264,124 @@ class AccountMoveLine(models.Model):
             # Fiscal fica no título inteiro
             return total_ibs_value, total_cbs_value
         # O valor do título no arquivo é o residual da parcela (veja
-        # account_payment_order: amount_residual_currency)
-        proportions = [
-            installment.amount_residual_currency / total_installments
+        # account_payment_order: amount_residual_currency). O rateio é
+        # calculado na menor unidade da moeda (centavos, no BRL) para que
+        # nenhuma decisão de centavo dependa de erro de ponto flutuante.
+        # decimal_places é 0 nas moedas sem casas decimais (rounding >= 1
+        # no res.currency): um `or 2` escalaria essas moedas como se
+        # tivessem centavos. None (campo não calculado) cai no padrão 2.
+        decimal_places = self.currency_id.decimal_places
+        unit = 10 ** (2 if decimal_places is None else decimal_places)
+        residuals = [
+            int(round(installment.amount_residual_currency * unit))
             for installment in installments
         ]
         informed_positions = [
-            position for position, proportion in enumerate(proportions) if proportion
+            position for position, residual in enumerate(residuals) if residual > 0
         ]
         if not informed_positions:
             # Todos os títulos já recebidos: não há tributo a informar
             return 0.0, 0.0
-        apportioned_ibs = [
-            self.currency_id.round(total_ibs_value * proportion)
-            for proportion in proportions
+        weights = [max(residual, 0) for residual in residuals]
+        total_nominal = int(round(total_installments * unit))
+        residual_total = sum(weights)
+
+        def target_cents(total_value):
+            # Total que cabe às parcelas informadas, arredondado uma única
+            # vez (metade para cima, sobre a razão exata) na menor unidade.
+            total = int(round(total_value * unit))
+            exact = Fraction(total * residual_total, total_nominal)
+            if exact >= 0:
+                return int(exact + Fraction(1, 2))
+            return -int(-exact + Fraction(1, 2))
+
+        ibs_target = target_cents(total_ibs_value)
+        cbs_target = target_cents(total_cbs_value)
+        # O IBS é rateado primeiro, limitado ao residual de cada parcela; o
+        # CBS é rateado em seguida, limitado ao residual que sobra em cada
+        # parcela, para que IBS+CBS nunca superem o valor do título (X1).
+        apportioned_ibs = self._split_payment_apportion_cents(
+            ibs_target, weights, weights
+        )
+        cbs_caps = [
+            weight - ibs_share
+            for weight, ibs_share in zip(weights, apportioned_ibs)
         ]
-        apportioned_cbs = [
-            self.currency_id.round(total_cbs_value * proportion)
-            for proportion in proportions
-        ]
+        apportioned_cbs = self._split_payment_apportion_cents(
+            cbs_target, weights, cbs_caps
+        )
+        if sum(apportioned_ibs) != ibs_target or sum(apportioned_cbs) != cbs_target:
+            # Os alvos de IBS e CBS, arredondados uma única vez, superam
+            # juntos o residual informado: fechar os dois totais E o teto
+            # por parcela (X1) é impossível. Reduzir um dos tributos em
+            # silêncio esconderia o conflito e exportaria valor errado —
+            # sinaliza a alocação não suportada antes da exportação.
+            raise UserError(
+                _(
+                    "The split payment apportionment cannot allocate the "
+                    "document totals over the informed installments: the "
+                    "rounded IBS and CBS targets (%(ibs)s + %(cbs)s) exceed "
+                    "the informed amount (%(informed)s), so one tax would "
+                    "have to be silently reduced to respect the per-title "
+                    "limit. Review the document totals or the installments "
+                    "before generating the remittance file.",
+                    ibs=ibs_target / unit,
+                    cbs=cbs_target / unit,
+                    informed=residual_total / unit,
+                )
+            )
         position = installments.ids.index(self.id)
-        if position == informed_positions[-1]:
-            # A última parcela informada fica com a diferença do arredondamento
-            # das parcelas anteriores
-            apportioned_ibs[position] = total_ibs_value * sum(proportions) - sum(
-                apportioned_ibs[:position]
+        return apportioned_ibs[position] / unit, apportioned_cbs[position] / unit
+
+    @staticmethod
+    def _split_payment_apportion_cents(target, weights, caps):
+        """Rateia ``target`` (inteiro, menor unidade) pelos ``weights``.
+
+        Método dos maiores restos sobre as cotas exatas (Fraction):
+        cada parcela recebe o piso da sua cota e os centavos restantes vão
+        para as maiores frações, com desempate pela posição (a ordem das
+        parcelas, que é a de vencimento). Nenhuma parcela recebe mais do
+        que o seu ``cap``: a cota que estouraria o teto é truncada nele e o
+        déficit é redistribuído, centavo a centavo, para a parcela com
+        maior diferença entre a cota exata e o já rateado dentre as que
+        ainda têm folga. O resultado é sempre inteiro, nunca negativo para
+        ``target`` não negativo, e soma exatamente ``target`` sempre que a
+        soma dos tetos o permite; quando não permite, soma menos que o
+        alvo e o chamador levanta UserError (nunca reduz em silêncio).
+        Totais negativos (fora dos casos de
+        tributo) são rateados pelo valor absoluto e negados no final.
+        """
+        count = len(weights)
+        shares = [0] * count
+        weight_total = sum(weights)
+        if not target or weight_total <= 0:
+            return shares
+        sign = 1
+        if target < 0:
+            sign = -1
+            target = -target
+        exact = [Fraction(target * weight, weight_total) for weight in weights]
+        for position in range(count):
+            shares[position] = min(int(exact[position]), caps[position])
+        deficit = target - sum(shares)
+        while deficit > 0:
+            candidates = [
+                position
+                for position in range(count)
+                if weights[position] > 0 and shares[position] < caps[position]
+            ]
+            if not candidates:
+                # Sem folga: o teto (regra X1) prevalece sobre o total.
+                break
+            best = max(
+                candidates,
+                key=lambda position: (exact[position] - shares[position], -position),
             )
-            apportioned_cbs[position] = total_cbs_value * sum(proportions) - sum(
-                apportioned_cbs[:position]
-            )
-        return apportioned_ibs[position], apportioned_cbs[position]
+            shares[best] += 1
+            deficit -= 1
+        if sign < 0:
+            shares = [-share for share in shares]
+        return shares
 
     def _split_payment_installments(self):
         """Parcelas (linhas de vencimento) do título a que a linha pertence."""
