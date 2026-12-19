@@ -8,3 +8,4 @@ from . import test_mdfe_damdfe
 from . import test_mdfe_document
 from . import test_mdfe_autxml
 from . import test_document_form_view
+from . import test_mdfe_auto_view

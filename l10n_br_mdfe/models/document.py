@@ -32,7 +32,7 @@ from odoo.addons.l10n_br_mdfe_spec.models.v3_0.mdfe_modal_rodoviario_v3_00 impor
     VEICTRACAO_TPCAR,
     VEICTRACAO_TPROD,
 )
-from odoo.addons.spec_driven_model.models import spec_models
+from odoo.addons.spec_driven_model.models import spec_models, spec_view
 
 from ..constants.mdfe import (
     MDFE_EMISSION_PROCESS_DEFAULT,
@@ -59,7 +59,7 @@ def filtered_processador_edoc_mdfe(record):
     )
 
 
-class MDFe(spec_models.StackedModel):
+class MDFe(spec_models.StackedModel, spec_view.SpecViewMixin):
     _name = "l10n_br_fiscal.document"
     _inherit = ["l10n_br_fiscal.document", "mdfe.30.tmdfe_infmdfe"]
 
@@ -75,6 +75,36 @@ class MDFe(spec_models.StackedModel):
         "infmdfe.InfDoc",
     ]
     _mdfe_search_keys = ["mdfe30_Id"]
+
+    # The generated "MDF-e Extras" page holds the MDF-e leiaute fields the
+    # other tabs do not show yet (totals, carrier auth, seals, PAA, ...).
+    # Fields already computed from the fiscal document additional data or
+    # displayed through the loading/route helpers are left out.
+    _mdfe30_view_only_missing_fields = True
+    _mdfe30_view_page_title = "MDF-e Extras"
+    _mdfe30_view_invisible = "document_type != '58'"
+    # MDF-e form is a primary view per document type (#6011): inject the page
+    # there only, keeping the generic fiscal document form untouched.
+    _mdfe30_view_target_views = ("l10n_br_mdfe.mdfe_document_form_view",)
+    _mdfe30_view_skip_fields = (
+        "mdfe30_Id",
+        "mdfe30_versao",
+        "mdfe30_versaoModal",
+        "mdfe30_UF",
+        "mdfe30_UFIni",
+        "mdfe30_UFFim",
+        "mdfe30_cUF",
+        "mdfe30_infMunCarrega",
+        "mdfe30_infPercurso",
+        "mdfe30_infAdFisco",
+        "mdfe30_infCpl",
+        "mdfe30_procEmi",
+        "mdfe30_verProc",
+    )
+    _mdfe30_view_field_settings = {
+        "mdfe30_ide": {"string": "Identificação"},
+        "mdfe30_tot": {"string": "Totais"},
+    }
 
     # When dynamic stacking is applied the MDFe structure is:
     # (+ content of the m2o is stacked in the parent / - standard m2o /
