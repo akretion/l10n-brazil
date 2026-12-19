@@ -21,7 +21,7 @@ from odoo.addons.l10n_br_fiscal.constants.fiscal import (
 )
 from odoo.addons.l10n_br_fiscal.constants.icms import ICMS_CST, ICMS_SN_CST
 from odoo.addons.l10n_br_fiscal.tools import remove_non_ascii_characters
-from odoo.addons.spec_driven_model.models import spec_models
+from odoo.addons.spec_driven_model.models import spec_models, spec_view
 
 from ..constants.nfe import (
     NFE_DEBIT_NOTE_STOCK_LOSS,
@@ -77,7 +77,7 @@ COFINS_SUB_TAGS = [
 COFINS_SELECTION = list(map(lambda tag: (f"nfe40_{tag}", tag), COFINS_SUB_TAGS))
 
 
-class NFeLine(spec_models.StackedModel):
+class NFeLine(spec_models.StackedModel, spec_view.SpecViewMixin):
     """Classe para mapear a linha do documento fiscal com a linha da NF-e
 
     Observações: Não deve ser definido nenhum related para o campo nfe40_vBC,
@@ -94,6 +94,45 @@ class NFeLine(spec_models.StackedModel):
     # all m2o below this level will be stacked even if not required:
     _nfe40_stacking_force_paths = ("det.imposto.",)
     _nfe40_stacking_skip_paths = ("nfe40_det_infNFe_id",)
+    # The generated "NF-e Extras" page holds the leiaute fields the other tabs
+    # do not show yet.
+    _nfe40_view_only_missing_fields = True
+    _nfe40_view_page_title = "NF-e Extras"
+    _nfe40_view_invisible = "document_id.document_type not in ['55', '65']"
+    _nfe40_view_skip_fields = (
+        "nfe40_det_infNFe_id",
+        # occasional groups handled by dedicated modules
+        "nfe40_comb",
+        "nfe40_veicProd",
+        "nfe40_med",
+        "nfe40_arma",
+    )
+    _nfe40_view_field_settings = {
+        "nfe40_prod": {"string": "Produto"},
+        "nfe40_imposto": {"string": "Impostos"},
+        "nfe40_ICMS": {"string": "ICMS"},
+        "nfe40_ICMSPart": {"string": "ICMS partilha"},
+        "nfe40_ICMSST": {"string": "ICMS ST"},
+        "nfe40_ICMSPrevistoPagtoAntecip": {"string": "ICMS previsto"},
+        "nfe40_IPI": {"string": "IPI"},
+        "nfe40_IPITrib": {"string": "IPI tributado"},
+        "nfe40_IPINT": {"string": "IPI não tributado"},
+        "nfe40_II": {"string": "Importação (II)"},
+        "nfe40_ISSQN": {"string": "ISSQN"},
+        "nfe40_PIS": {"string": "PIS"},
+        "nfe40_PISAliq": {"string": "PIS alíquota"},
+        "nfe40_PISQtde": {"string": "PIS quantidade"},
+        "nfe40_PISNT": {"string": "PIS não tributado"},
+        "nfe40_PISOutr": {"string": "PIS outros"},
+        "nfe40_PISST": {"string": "PIS ST"},
+        "nfe40_COFINS": {"string": "COFINS"},
+        "nfe40_COFINSAliq": {"string": "COFINS alíquota"},
+        "nfe40_COFINSQtde": {"string": "COFINS quantidade"},
+        "nfe40_COFINSNT": {"string": "COFINS não tributado"},
+        "nfe40_COFINSOutr": {"string": "COFINS outros"},
+        "nfe40_COFINSST": {"string": "COFINS ST"},
+        "nfe40_ICMSUFDest": {"string": "ICMS DIFAL destinação"},
+    }
 
     # When dynamic stacking is applied, the NFe line has the following structure:
     # (+ content of the m2o is stacked in the parent / - standard m2o /

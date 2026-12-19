@@ -99,6 +99,17 @@ seção *Simplified DANFE - Label*:
 
 A fonte é a mesma do perfil.
 
+Campos extras
+-------------
+
+A aba *NF-e Extras* do documento fiscal e da linha do documento é gerada
+a partir do leiaute: ela contém os campos da NF-e que as demais abas
+ainda não exibem.
+
+Os grupos ocasionais do leiaute que exigem regras próprias de validação,
+valores padrão de produto ou integração com estoque não são empilhados
+por esta aba; eles ficam a cargo de módulos dedicados.
+
 Usage
 =====
 
