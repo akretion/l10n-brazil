@@ -12,3 +12,4 @@ from . import test_cte_vtotdfe
 from . import test_autxml
 from . import test_cte_protocol_date
 from . import test_document_form_view
+from . import test_cte_auto_view

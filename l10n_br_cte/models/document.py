@@ -58,7 +58,7 @@ from odoo.addons.l10n_br_fiscal.constants.fiscal import (
 )
 from odoo.addons.l10n_br_fiscal.constants.icms import ICMS_CST, ICMS_SN_CST
 from odoo.addons.l10n_br_fiscal_edi.tools import tax_authority_date_to_utc
-from odoo.addons.spec_driven_model.models import spec_models
+from odoo.addons.spec_driven_model.models import spec_models, spec_view
 
 from ..constants.cte import (
     CTE_CST,
@@ -104,7 +104,7 @@ def filter_processador_edoc_cte(record):
     return False
 
 
-class CTe(spec_models.StackedModel):
+class CTe(spec_models.StackedModel, spec_view.SpecViewMixin):
     _name = "l10n_br_fiscal.document"
     _inherit = [
         "l10n_br_fiscal.document",
@@ -135,6 +135,50 @@ class CTe(spec_models.StackedModel):
     # affected.
     _cte40_export_m2o_prune_empty_groups = True
     _cte_search_keys = ["cte40_Id"]
+
+    # The generated "CT-e Extras" page holds the CT-e leiaute fields the other
+    # tabs do not show yet. Key components and partner identity aliases already
+    # carried by the fiscal document are left out.
+    _cte40_view_only_missing_fields = True
+    _cte40_view_page_title = "CT-e Extras"
+    _cte40_view_invisible = "document_type != '57'"
+    # CT-e form is a primary view per document type (#6011): inject the page
+    # there only, keeping the generic fiscal document form untouched.
+    _cte40_view_target_views = ("l10n_br_cte.cte_document_form_view",)
+    _cte40_view_skip_fields = (
+        "cte40_Id",
+        "cte40_versao",
+        "cte40_versaoModal",
+        "cte40_cDV",
+        "cte40_cCT",
+        "cte40_CFOP",
+        "cte40_cMunEnv",
+        "cte40_xMunEnv",
+        "cte40_UFEnv",
+        "cte40_cMunIni",
+        "cte40_xMunIni",
+        "cte40_UFIni",
+        "cte40_cMunFim",
+        "cte40_xMunFim",
+        "cte40_UFFim",
+        "cte40_tpImp",
+        "cte40_tpEmis",
+        "cte40_procEmi",
+        "cte40_verProc",
+        "cte40_IE",
+        "cte40_xNome",
+        "cte40_xFant",
+        "cte40_fone",
+        "cte40_email",
+        "cte40_enderReme",
+    )
+    _cte40_view_field_settings = {
+        "cte40_ide": {"string": "Identificação"},
+        "cte40_compl": {"string": "Complemento"},
+        "cte40_entrega": {"string": "Entrega"},
+        "cte40_imp": {"string": "Tributos"},
+        "cte40_infCTeNorm": {"string": "Informações do CT-e Normal"},
+    }
 
     # When dynamic stacking is applied the CTe structure is:
     # (+ content of the m2o is stacked in the parent / - standard m2o /
