@@ -22,6 +22,41 @@
         <field name="category_id" ref="l10n_br_nfe.module_category_l10n_br_nfe" />
     </record>
 
+    <!-- Occasional leiaute groups (produto específico / grupos raros da NF-e):
+         the fields of these groups only appear in the generated "NF-e Extras"
+         page for the users belonging to the matching group. -->
+    <record id="group_nfe_comb" model="res.groups">
+        <field name="name">NFe - Combustível (comb)</field>
+        <field name="category_id" ref="l10n_br_nfe.module_category_l10n_br_nfe" />
+    </record>
+
+    <record id="group_nfe_veicprod" model="res.groups">
+        <field name="name">NFe - Veículos novos (veicProd)</field>
+        <field name="category_id" ref="l10n_br_nfe.module_category_l10n_br_nfe" />
+    </record>
+
+    <record id="group_nfe_med" model="res.groups">
+        <field name="name">NFe - Medicamentos (med)</field>
+        <field name="category_id" ref="l10n_br_nfe.module_category_l10n_br_nfe" />
+    </record>
+
+    <!-- don't be evil: the arms group is not supported
+    <record id="group_nfe_arma" model="res.groups">
+        <field name="name">NFe - Armamentos (arma)</field>
+        <field name="category_id" ref="l10n_br_nfe.module_category_l10n_br_nfe" />
+    </record>
+    -->
+
+    <record id="group_nfe_cana" model="res.groups">
+        <field name="name">NFe - Cana-de-açúcar (cana)</field>
+        <field name="category_id" ref="l10n_br_nfe.module_category_l10n_br_nfe" />
+    </record>
+
+    <record id="group_nfe_agropecuario" model="res.groups">
+        <field name="name">NFe - Agropecuário (agropecuario)</field>
+        <field name="category_id" ref="l10n_br_nfe.module_category_l10n_br_nfe" />
+    </record>
+
     <record id="base.user_admin" model="res.users">
         <field
             name="groups_id"

@@ -112,16 +112,18 @@ class NFeStructure(TransactionCase):
         self.assertEqual(avulsa_model, "nfe.40.avulsa")
 
     def test_m2o_stacked(self):
-        # not stacked because optional
+        # the occasional cana group is force stacked for the extras page
         nfe_model = self.env["l10n_br_fiscal.document"]
-        # nfe40_cana is optional so its fields shoudn't be stacked
-        assert "nfe40_safra" not in nfe_model._fields.keys()
+        assert "nfe40_safra" in nfe_model._fields.keys()
 
     def test_doc_stacking_points(self):
         doc_keys = [
             "nfe40_ICMSTot",
             "nfe40_ISSQNtot",
+            "nfe40_agropecuario",
+            "nfe40_cana",
             "nfe40_exporta",
+            "nfe40_guiaTransito",
             "nfe40_ide",
             "nfe40_infAdic",
             "nfe40_pag",
@@ -144,10 +146,11 @@ class NFeStructure(TransactionCase):
         base_class = self.env["l10n_br_fiscal.document"]
         tree, visited = self.get_stacked_tree(base_class)
         self.assertEqual(tree, NFe.INFNFE_TREE)
-        self.assertEqual(len(visited), 12)  # all stacked classes
+        self.assertEqual(len(visited), 15)  # all stacked classes
 
     def test_doc_line_stacking_points(self):
         line_keys = [
+            "nfe40_CIDE",
             "nfe40_COFINS",
             "nfe40_COFINSAliq",
             "nfe40_COFINSNT",
@@ -170,8 +173,12 @@ class NFeStructure(TransactionCase):
             "nfe40_PISOutr",
             "nfe40_PISQtde",
             "nfe40_PISST",
+            "nfe40_comb",
+            "nfe40_encerrante",
             "nfe40_imposto",
+            "nfe40_med",
             "nfe40_prod",
+            "nfe40_veicProd",
         ]
         keys = [
             k
@@ -186,7 +193,7 @@ class NFeStructure(TransactionCase):
         base_class = self.env["l10n_br_fiscal.document.line"]
         tree, visited = self.get_stacked_tree(base_class)
         self.assertEqual(tree, NFeLine.DET_TREE)
-        self.assertEqual(len(visited), 25)
+        self.assertEqual(len(visited), 30)
 
     def test_nfref_tree(self):
         base_class = self.env["l10n_br_fiscal.document.related"]

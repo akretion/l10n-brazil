@@ -414,14 +414,17 @@ por padrão no papel térmico usual de 100 x 150 mm.</p>
 <div class="contents local topic" id="contents">
 <ul class="simple">
 <li><a class="reference internal" href="#installation" id="toc-entry-1">Installation</a></li>
-<li><a class="reference internal" href="#configuration" id="toc-entry-2">Configuration</a></li>
-<li><a class="reference internal" href="#usage" id="toc-entry-3">Usage</a></li>
-<li><a class="reference internal" href="#known-issues-roadmap" id="toc-entry-4">Known issues / Roadmap</a></li>
-<li><a class="reference internal" href="#bug-tracker" id="toc-entry-5">Bug Tracker</a></li>
-<li><a class="reference internal" href="#credits" id="toc-entry-6">Credits</a><ul>
-<li><a class="reference internal" href="#authors" id="toc-entry-7">Authors</a></li>
-<li><a class="reference internal" href="#contributors" id="toc-entry-8">Contributors</a></li>
-<li><a class="reference internal" href="#maintainers" id="toc-entry-9">Maintainers</a></li>
+<li><a class="reference internal" href="#configuration" id="toc-entry-2">Configuration</a><ul>
+<li><a class="reference internal" href="#campos-extras-e-grupos-ocasionais" id="toc-entry-3">Campos extras e grupos ocasionais</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#usage" id="toc-entry-4">Usage</a></li>
+<li><a class="reference internal" href="#known-issues-roadmap" id="toc-entry-5">Known issues / Roadmap</a></li>
+<li><a class="reference internal" href="#bug-tracker" id="toc-entry-6">Bug Tracker</a></li>
+<li><a class="reference internal" href="#credits" id="toc-entry-7">Credits</a><ul>
+<li><a class="reference internal" href="#authors" id="toc-entry-8">Authors</a></li>
+<li><a class="reference internal" href="#contributors" id="toc-entry-9">Contributors</a></li>
+<li><a class="reference internal" href="#maintainers" id="toc-entry-10">Maintainers</a></li>
 </ul>
 </li>
 </ul>
@@ -446,9 +449,32 @@ menos 55 mm de largura), e as margens;</li>
 o endereço de entrega e a lista de itens.</li>
 </ul>
 <p>A fonte é a mesma do perfil.</p>
+<div class="section" id="campos-extras-e-grupos-ocasionais">
+<h3><a class="toc-backref" href="#toc-entry-3">Campos extras e grupos ocasionais</a></h3>
+<p>A aba <em>NF-e Extras</em> do documento fiscal e da linha do documento é gerada
+a partir do leiaute: ela contém os campos da NF-e que as demais abas
+ainda não exibem.</p>
+<p>Os grupos ocasionais do leiaute (<em>Produto Específico</em> etc.) ficam
+ocultos por padrão e aparecem nessa aba apenas para os usuários dos
+grupos correspondentes, em <em>Configurações &gt; Usuários e Empresas &gt;
+Grupos</em>:</p>
+<ul class="simple">
+<li><em>NFe - Combustível (comb)</em>: grupo <tt class="docutils literal">comb</tt> da linha (<tt class="docutils literal">cProdANP</tt>,
+<tt class="docutils literal">pGLP</tt>, <tt class="docutils literal">vPart</tt>, CIDE, encerrante…);</li>
+<li><em>NFe - Veículos novos (veicProd)</em>: grupo <tt class="docutils literal">veicProd</tt> da linha;</li>
+<li><em>NFe - Medicamentos (med)</em>: grupo <tt class="docutils literal">med</tt> da linha;</li>
+<li><em>NFe - Cana-de-açúcar (cana)</em>: grupo <tt class="docutils literal">cana</tt> do documento;</li>
+<li><em>NFe - Agropecuário (agropecuario)</em>: grupo <tt class="docutils literal">agropecuario</tt> do
+documento.</li>
+</ul>
+<p>Nenhum desses grupos é atribuído automaticamente: conceda apenas o grupo
+necessário ao usuário que preenche aquele tipo de operação. Os campos
+desses grupos existem no modelo (e são importados/exportados no XML)
+mesmo para quem não pertence ao grupo.</p>
+</div>
 </div>
 <div class="section" id="usage">
-<h2><a class="toc-backref" href="#toc-entry-3">Usage</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-4">Usage</a></h2>
 <p>O menu de NF-e se encontra dentro do menu fiscal.</p>
 <p>Para imprimir a etiqueta de envio, abra uma NF-e autorizada em <em>Fiscal &gt;
 Documentos</em> e imprima <em>DANFE Simplificado - Etiqueta</em> pelo menu
@@ -457,10 +483,10 @@ Documentos</em> e imprima <em>DANFE Simplificado - Etiqueta</em> pelo menu
 Correios ou a Jadlog e levar com ele ao ponto de postagem.</p>
 </div>
 <div class="section" id="known-issues-roadmap">
-<h2><a class="toc-backref" href="#toc-entry-4">Known issues / Roadmap</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-5">Known issues / Roadmap</a></h2>
 </div>
 <div class="section" id="bug-tracker">
-<h2><a class="toc-backref" href="#toc-entry-5">Bug Tracker</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-6">Bug Tracker</a></h2>
 <p>Bugs are tracked on <a class="reference external" href="https://github.com/OCA/l10n-brazil/issues">GitHub Issues</a>.
 In case of trouble, please check there if your issue has already been reported.
 If you spotted it first, help us to smash it by providing a detailed and welcomed
@@ -468,16 +494,16 @@ If you spotted it first, help us to smash it by providing a detailed and welcome
 <p>Do not contact contributors directly about support or help with technical issues.</p>
 </div>
 <div class="section" id="credits">
-<h2><a class="toc-backref" href="#toc-entry-6">Credits</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-7">Credits</a></h2>
 <div class="section" id="authors">
-<h3><a class="toc-backref" href="#toc-entry-7">Authors</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-8">Authors</a></h3>
 <ul class="simple">
 <li>Akretion</li>
 <li>KMEE</li>
 </ul>
 </div>
 <div class="section" id="contributors">
-<h3><a class="toc-backref" href="#toc-entry-8">Contributors</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-9">Contributors</a></h3>
 <ul class="simple">
 <li><a class="reference external" href="https://akretion.com/pt-BR/">AKRETION</a>:<ul>
 <li>Raphaël Valyi &lt;<a class="reference external" href="mailto:raphael.valyi&#64;akretion.com.br">raphael.valyi&#64;akretion.com.br</a>&gt;</li>
@@ -506,7 +532,7 @@ If you spotted it first, help us to smash it by providing a detailed and welcome
 </ul>
 </div>
 <div class="section" id="maintainers">
-<h3><a class="toc-backref" href="#toc-entry-9">Maintainers</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-10">Maintainers</a></h3>
 <p>This module is maintained by the OCA.</p>
 <a class="reference external image-reference" href="https://odoo-community.org">
 <img alt="Odoo Community Association" src="https://odoo-community.org/logo.png" />
