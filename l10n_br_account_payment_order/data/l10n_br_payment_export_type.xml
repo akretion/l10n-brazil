@@ -34,13 +34,14 @@
 
     <!-- OUTBOUND -->
 
-    <!-- CNAB 240 -->
+    <!-- CNAB 240
     <record id="payment_mode_type_cnab240_out" model="account.payment.method">
         <field name="code">240</field>
         <field name="name">Cnab240</field>
         <field name="active">True</field>
         <field name="bank_account_required">False</field>
         <field name="payment_type">outbound</field>
-    </record>
+	    </record>
+    -->
 
 </odoo>

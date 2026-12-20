@@ -88,7 +88,10 @@ class AccountMoveLine(models.Model):
         string="Desconto de pontualidade",
         digits="Account",
         help="Percentual de Desconto até a Data de Vencimento",
-        related="cnab_config_id.boleto_discount_perc",
+        # PATCH esse campo não deve ser related porque se for mudado
+        # nas configurações do CNAB, vai mudar o percentual de todas as linhas
+        # existente
+        # related="cnab_config_id.boleto_discount_perc",
     )
 
     instructions = fields.Text(
