@@ -160,8 +160,11 @@ class TestNFeIBSCBS(TransactionCase):
         self.assertIsNotNone(result)
         # each parent gets its own reduction
         self.assertEqual(result.gIBSCBS.gIBSUF.gRed.pRedAliq, "60.0000")
+        self.assertEqual(result.gIBSCBS.gIBSUF.gRed.pAliqEfet, "4.0000")
         self.assertEqual(result.gIBSCBS.gCBS.gRed.pRedAliq, "30.0000")
-        # gIBSMun has no pAliqEfet, it is zeroed out whatever pRedAliq
+        self.assertEqual(result.gIBSCBS.gCBS.gRed.pAliqEfet, "3.5000")
+        # gIBSMun shares the cClassTrib reduction of gIBSUF (rejection 1074),
+        # with the effective rate of the zeroed municipal rate
         self.assertEqual(result.gIBSCBS.gIBSMun.gRed.pRedAliq, "60.0000")
         self.assertEqual(result.gIBSCBS.gIBSMun.gRed.pAliqEfet, "0.0000")
 
@@ -173,6 +176,7 @@ class TestNFeIBSCBS(TransactionCase):
         result = self._export_ibscbs(line)
         self.assertIsNotNone(result)
         self.assertIsNone(result.gIBSCBS.gIBSUF.gRed)
+        self.assertIsNone(result.gIBSCBS.gIBSMun.gRed)
         self.assertIsNone(result.gIBSCBS.gCBS.gRed)
 
     def test_export_ibscbs_without_tax_classification(self):

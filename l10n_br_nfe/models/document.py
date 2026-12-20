@@ -1022,6 +1022,8 @@ class NFe(spec_models.StackedModel):
         # IBS/CBS/IS groups are set as included, so vNFTot equals vNF;
         # switching those groups to "outside" makes them compose this
         # total and not vNF, which follows fiscal_total_without_rtc.
+        if not self.fiscal_amount_total:
+            return False
         if not self._nfe_export_ibscbs_totals():
             return False
         # Withholdings do not reduce the total either (retTrib).
