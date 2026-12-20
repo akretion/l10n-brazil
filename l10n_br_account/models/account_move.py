@@ -568,10 +568,10 @@ class AccountMove(models.Model):
             return move.fiscal_document_id.action_view_invoice()
 
     def _post(self, soft=True):
-        for move in self.with_context(skip_post=True):
-            move.fiscal_document_ids.filtered(
-                lambda d: d.document_type_id
-            ).action_document_confirm()
+        # for move in self.with_context(skip_post=True):
+        #     move.fiscal_document_ids.filtered(
+        #         lambda d: d.document_type_id
+        #     ).action_document_confirm()
         return super()._post(soft=soft)
 
     def view_xml(self):
