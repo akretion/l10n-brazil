@@ -45,7 +45,7 @@ DICT_BRCOBRANCA_CURRENCY = {
 
 
 def get_brcobranca_bank(bank_account_id, payment_method_code):
-    bank_name_brcobranca = DICT_BRCOBRANCA_BANK.get(bank_account_id.bank_id.code_bc)
+    bank_name_brcobranca = DICT_BRCOBRANCA_BANK.get("341")
 
     # Metodo get_brcobranca_bank chamado apenas nos casos de Remessa,
     # por isso apenas esse caso é validado.

@@ -135,6 +135,10 @@ class AccountMoveLine(models.Model):
                 )
 
             # Instrução Desconto
+            if move_line.move_id.invoice_payment_term_id:
+                if move_line.move_id.invoice_payment_term_id.edp_global_discount > 0.0:
+                    move_line.boleto_discount_perc = move_line.move_id.invoice_payment_term_id.edp_global_discount
+
             if move_line.boleto_discount_perc > 0.0:
                 valor_desconto = move_line.currency_id.round(
                     move_line.debit * (move_line.boleto_discount_perc / 100),

@@ -199,6 +199,12 @@ class AccountPaymentLine(models.Model):
                 linhas_pagamentos["data_desconto"] = self.date.strftime("%Y/%m/%d")
                 linhas_pagamentos["valor_desconto"] = self.discount_value
 
+            if self.move_line_id:
+                if self.move_line_id.boleto_discount_perc > 0.0:
+                    linhas_pagamentos["data_desconto"] = self.move_line_id.date_maturity.strftime("%Y/%m/%d")
+                    linhas_pagamentos["valor_desconto"] = self.company_currency_id.round(
+                        self.amount_currency * (self.move_line_id.boleto_discount_perc / 100))
+
             # Protesto
             if cnab_config.boleto_protest_code_id:
                 linhas_pagamentos[

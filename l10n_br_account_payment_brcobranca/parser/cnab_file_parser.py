@@ -474,6 +474,10 @@ class CNABFileParser(FileParser):
 
         zeros_date, date_format = self._get_date_format(bank_name_brcobranca)
 
+        data_ocorrencia = self._get_occurrence_date(
+            linha_cnab, date_format, zeros_date
+        )
+
         if linha_cnab["data_credito"] == zeros_date or not linha_cnab["data_credito"]:
             data_credito = linha_cnab["data_credito"]
             if bank_name_brcobranca == "sicredi":
@@ -502,8 +506,7 @@ class CNABFileParser(FileParser):
             if valor_desconto > 0.0:
                 row_list.append(
                     {
-                        "name": "Desconto (boleto) "
-                        + account_move_line.document_number,
+                        "name": "Desconto (boleto)",
                         "debit": valor_desconto,
                         "credit": 0.0,
                         "account_id": cnab_config.discount_account_id.id,
@@ -515,8 +518,7 @@ class CNABFileParser(FileParser):
 
                 row_list.append(
                     {
-                        "name": "Desconto (boleto) "
-                        + account_move_line.document_number,
+                        "name": "Desconto (boleto) ",
                         "debit": 0.0,
                         "credit": valor_desconto,
                         "type": "desconto",
@@ -534,8 +536,7 @@ class CNABFileParser(FileParser):
             if valor_juros_mora > 0.0:
                 row_list.append(
                     {
-                        "name": "Valor Juros Mora (boleto) "
-                        + account_move_line.document_number,
+                        "name": "Valor Juros Mora (boleto) ",
                         "debit": 0.0,
                         "credit": valor_juros_mora,
                         "type": "juros_mora",
@@ -548,8 +549,7 @@ class CNABFileParser(FileParser):
 
                 row_list.append(
                     {
-                        "name": "Valor Juros Mora (boleto) "
-                        + account_move_line.document_number,
+                        "name": "Valor Juros Mora (boleto) ",
                         "debit": valor_juros_mora,
                         "credit": 0.0,
                         "account_id": self.journal.default_account_id.id,
@@ -567,8 +567,7 @@ class CNABFileParser(FileParser):
 
             if valor_tarifa > 0.0:
                 row_credito = {
-                    "name": "Tarifas bancárias (boleto) "
-                    + account_move_line.document_number,
+                    "name": "Tarifas bancárias (boleto) ",
                     "debit": 0.0,
                     "credit": valor_tarifa,
                     "account_id": self.journal.default_account_id.id,
@@ -582,8 +581,7 @@ class CNABFileParser(FileParser):
                 tariff_charge_account = cnab_config.tariff_charge_account_id
 
                 row_debito = {
-                    "name": "Tarifas bancárias (boleto) "
-                    + account_move_line.document_number,
+                    "name": "Tarifas bancárias (boleto) ",
                     "debit": valor_tarifa,
                     "credit": 0.0,
                     "type": "tarifa",
@@ -607,8 +605,7 @@ class CNABFileParser(FileParser):
             if valor_abatimento:
                 row_list.append(
                     {
-                        "name": "Abatimento (boleto) "
-                        + account_move_line.document_number,
+                        "name": "Abatimento (boleto) ",
                         "debit": valor_abatimento,
                         "credit": 0.0,
                         "account_id": cnab_config.rebate_account_id.id,
@@ -620,8 +617,7 @@ class CNABFileParser(FileParser):
 
                 row_list.append(
                     {
-                        "name": "Abatimento (boleto) "
-                        + account_move_line.document_number,
+                        "name": "Abatimento (boleto) ",
                         "debit": 0.0,
                         "credit": valor_abatimento,
                         "type": "abatimento",
@@ -658,7 +654,7 @@ class CNABFileParser(FileParser):
                     "payment_line_ids": payment_lines.ids,
                     "account_id": account_move_line.account_id.id,
                     "partner_id": account_move_line.partner_id.id,
-                    "date": data_credito,
+                    "date": data_ocorrencia.strftime("%Y-%m-%d"),
                     "cnab_returned_ref": account_move_line.own_number,
                 }
             )
