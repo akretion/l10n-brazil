@@ -324,7 +324,7 @@ class FiscalDocumentLineMixin(models.AbstractModel):
                 line.fiscal_operation_line_id = (
                     line.fiscal_operation_id.line_definition(
                         company=line.company_id,
-                        partner=line.partner_id,
+                        partner=line._get_fiscal_partner(),
                         product=line.product_id,
                         ind_final=line.ind_final,
                         reference_date=line._get_fiscal_reference_date(),

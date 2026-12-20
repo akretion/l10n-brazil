@@ -170,6 +170,8 @@ class OperationLine(models.Model):
         string="Comment",
     )
 
+    icmsst_applicability = fields.Boolean()
+
     state = fields.Selection(
         selection=OPERATION_STATE,
         default=OPERATION_STATE_DEFAULT,
@@ -503,6 +505,16 @@ class OperationLine(models.Model):
             reference_date=reference_date,
         ):
             self._build_mapping_result(mapping_result, tax_definition)
+            # PATCH
+            if tax_definition.tax_domain == TAX_DOMAIN_ICMS:
+                if tax_definition and tax_definition.is_benefit:
+                    mapping_result["icms_tax_benefit_id"] = tax_definition.id
+                    mapping_result["icms_relief_id"] = tax_definition.icms_relief_id.id
+                    mapping_result["icms_relief_type"] = tax_definition.icms_relief_type
+                else:
+                    mapping_result["icms_tax_benefit_id"] = False
+                    mapping_result["icms_relief_id"] = False
+                    mapping_result["icms_relief_type"] = False
 
         if product.tax_icms_or_issqn == TAX_DOMAIN_ICMS:
             mapping_result["taxes"].pop(TAX_DOMAIN_ISSQN, None)

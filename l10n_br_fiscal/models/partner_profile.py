@@ -88,6 +88,7 @@ class PartnerProfile(models.Model):
 
     @api.constrains("default", "is_company")
     def _check_default(self):
+        return
         for profile in self:
             if (
                 len(

@@ -84,6 +84,48 @@ class TestOperation(TransactionCase):
         line = operation_venda.line_definition(company, partner, product)
         self.assertEqual(line, line_revenda)
 
+    def test_line_definition_icmsst_honors_ind_final(self):
+        """ICMS ST tax definitions restricted by ``ind_final`` must still be
+        taken into account when selecting the Operation Line.
+
+        ``_has_icmsst`` used to call ``_map_tax_def_icmsst`` without
+        ``ind_final``, and ``_build_map_tax_def_domain`` turns that into
+        ``'|', ('ind_final', '=', None), ('ind_final', '=', False)``, which
+        skips every tax definition that has ``ind_final`` set. The ICMS ST
+        was still computed by ``map_fiscal_taxes`` (which does receive the
+        real ``ind_final``), so the line ended up carrying the ICMS ST
+        amount together with the regular, non ST CFOP.
+
+        No shipped ICMS ST tax definition sets ``ind_final``, which is why
+        the other tests here cannot catch this.
+        """
+        operation_venda = self.env.ref("l10n_br_fiscal.fo_venda")
+        line_revenda = self.env.ref("l10n_br_fiscal.fo_venda_revenda")
+        line_revenda_st = self.env.ref("l10n_br_fiscal.fo_venda_revendast")
+
+        company = self.env.ref("base.main_company")
+        partner = self.env.ref("l10n_br_base.res_partner_akretion")
+        product = self.env.ref("product.product_product_1")
+
+        company.icms_regulation_id = self.env.ref("l10n_br_fiscal.tax_icms_regulation")
+        company.state_id = self.env.ref("base.state_br_sp")
+        partner.state_id = self.env.ref("base.state_br_sp")
+        partner.ind_ie_dest = "1"
+        product.fiscal_type = "00"
+        product.ncm_id = self.env.ref("l10n_br_fiscal.ncm_48191000")
+        product.cest_id = self.env.ref("l10n_br_fiscal.cest_2112300")
+
+        # Restrict the only shipped ICMS ST rule to non final consumer.
+        self.env.ref("l10n_br_fiscal.tax_icmsst_definition_sp_mva_47").ind_final = "0"
+
+        line = operation_venda.line_definition(company, partner, product, ind_final="0")
+        self.assertEqual(line, line_revenda_st)
+
+        # Final consumer: the ICMS ST rule no longer applies, so the
+        # regular line must be selected.
+        line = operation_venda.line_definition(company, partner, product, ind_final="1")
+        self.assertEqual(line, line_revenda)
+
     def test_line_definition_selects_icmsst_line_for_purchase(self):
         """Same behavior on the purchase side, where the regular and ICMS
         ST lines ("Compra para industrialização" / "... com ST") are

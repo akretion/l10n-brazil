@@ -288,7 +288,7 @@ class Operation(models.Model):
 
         return domain
 
-    def _has_icmsst(self, company, partner, product, reference_date=None):
+    def _has_icmsst(self, company, partner, product, reference_date=None, ind_final=None):
         if not company.icms_regulation_id or not product:
             return False
 
@@ -301,12 +301,12 @@ class Operation(models.Model):
                 nbm=product.nbm_id,
                 cest=product.cest_id,
                 reference_date=reference_date,
+                ind_final=ind_final,
             )
         )
 
     def line_definition(
-        self, company, partner, product, ind_final=None, reference_date=None
-    ):
+        self, company, partner, product, ind_final=None, reference_date=None):
         self.ensure_one()
         if not company:
             company = self.env.company
@@ -315,20 +315,32 @@ class Operation(models.Model):
         domain += tools.date_validity_domain(reference_date or fields.Datetime.now())
         lines = self.line_ids.search(domain)
 
-        if lines.filtered("is_icmsst"):
+        return self._select_best_line(
+            lines,
+            company=company,
+            partner=partner,
+            product=product,
+            ind_final=ind_final,
+        )
+
+    def _select_best_line(
+        self, lines, company=None, partner=None, product=None, ind_final=None
+    ):
+        if not lines:
+            return self.env["l10n_br_fiscal.operation.line"]
+
+        if lines.filtered("is_icmsst") and company and product:
             # Only distinguish Operation Lines by ICMS ST when this Fiscal
             # Operation actually has a dedicated ICMS ST line configured
             # (e.g. "Sale" vs "Sale ICMS ST"). Otherwise, keep the
             # historical behavior of not distinguishing lines by ICMS ST,
             # so existing setups that don't use this feature are unaffected.
-            is_icmsst = self._has_icmsst(company, partner, product, reference_date)
+            is_icmsst = self._has_icmsst(
+                company, partner, product, reference_date=reference_date, ind_final=ind_final
+            )
             lines = lines.filtered(lambda line: line.is_icmsst == is_icmsst)
-
-        return self._select_best_line(lines)
-
-    def _select_best_line(self, lines):
-        if not lines:
-            return self.env["l10n_br_fiscal.operation.line"]
+            if not lines:
+                return self.env["l10n_br_fiscal.operation.line"]
 
         def score(line):
             fields = [
