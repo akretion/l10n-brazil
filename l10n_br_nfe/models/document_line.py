@@ -20,6 +20,11 @@ from odoo.addons.spec_driven_model.models import spec_models
 
 _logger = logging.getLogger(__name__)
 
+# Municipal share of the IBS rate. It is still zero during the transition
+# period (LC 214/2025): the whole IBS is exported in the gIBSUF group.
+# Kept here so gIBSMun and its gRed subgroup stay consistent.
+IBS_MUN_PERCENT = 0.0
+
 ICMSSN_CST_CODES_USE_102 = ("102", "103", "300", "400")
 ICMSSN_CST_CODES_USE_202 = ("202", "203")
 ICMS_ST_CST_CODES = ["60", "10"]
@@ -232,6 +237,8 @@ class NFeLine(spec_models.StackedModel):
             # included in the price, so vItem is the line share of the
             # current vNF (switching the groups to "outside" makes them
             # compose vItem automatically, keeping sum(vItem) == vNFTot).
+            if not self.fiscal_amount_total:
+                return False
             if not self.document_id._nfe_export_ibscbs_totals():
                 return False
             return f"{self.fiscal_amount_total:.2f}"
@@ -1011,6 +1018,9 @@ class NFeLine(spec_models.StackedModel):
             if tag_to_remove in xsd_fields:
                 xsd_fields.remove(tag_to_remove)
 
+        if not self.ibs_value and not self.cbs_value and not self.ibs_cst_id.code == "200":
+            xsd_fields.remove("nfe40_gIBSCBS")
+
     # Export nfe40_gIBSCBS
 
     def _export_tag_nfe_40_gibscbs(self, xsd_fields, class_obj, export_dict):
@@ -1026,14 +1036,26 @@ class NFeLine(spec_models.StackedModel):
 
     def _export_tag_nfe_40_gibsuf_gred(self, xsd_fields, class_obj, export_dict):
         """gRed of the gIBSUF group (parent qualified hook: the gRed tag also
-        exists inside gCBS with the CBS reduction instead)."""
+        exists inside gIBSMun and gCBS, with their own rates)."""
         if self.ibs_reduction:
             export_dict["pRedAliq"] = self.ibs_reduction
             export_dict["pAliqEfet"] = self.ibs_percent * (1 - self.ibs_reduction / 100)
 
     def _export_tag_nfe_40_gibsmun(self, xsd_fields, class_obj, export_dict):
-        export_dict["pIBSMun"] = "0.0000"
-        export_dict["vIBSMun"] = "0.00"
+        export_dict["pIBSMun"] = IBS_MUN_PERCENT
+        export_dict["vIBSMun"] = 0.0
+
+    def _export_tag_nfe_40_gibsmun_gred(self, xsd_fields, class_obj, export_dict):
+        """gRed of the gIBSMun group (parent qualified hook).
+
+        The reduction comes from the cClassTrib, so it applies to the
+        municipal share of the IBS as well: SEFAZ rejects the NF-e with
+        "1074 - Não informado o grupo de redução de alíquota Municipal"
+        when the cClassTrib has a reduction and gIBSMun has no gRed.
+        """
+        if self.ibs_reduction:
+            export_dict["pRedAliq"] = self.ibs_reduction
+            export_dict["pAliqEfet"] = IBS_MUN_PERCENT * (1 - self.ibs_reduction / 100)
 
     def _export_tag_nfe_40_gcbs(self, xsd_fields, class_obj, export_dict):
         export_dict["pCBS"] = self.cbs_percent

@@ -879,6 +879,8 @@ class NFe(spec_models.StackedModel):
             # IBS/CBS/IS groups are set as included, so vNFTot equals vNF;
             # switching those groups to "outside" makes them compose the
             # total automatically, with no code change.
+            if not self.fiscal_amount_total:
+                return False
             if not self._nfe_export_ibscbs_totals():
                 return False
             return f"{self.fiscal_amount_total:.2f}"
