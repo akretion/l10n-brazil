@@ -37,7 +37,7 @@ from odoo.addons.l10n_br_fiscal.constants.fiscal import (
     SITUACAO_EDOC_CANCELADA,
     SITUACAO_EDOC_REJEITADA,
 )
-from odoo.addons.spec_driven_model.models import spec_models
+from odoo.addons.spec_driven_model.models import spec_models, spec_view
 
 from ..constants.nfse_nacional import (
     ADN_BASE_URL,
@@ -102,7 +102,7 @@ NFSE_NACIONAL_RATE_FIELDS = NFSE_NACIONAL_FEDERAL_RATE_FIELDS + ("issqn_percent"
 NFSE_NACIONAL_REQUIRED_CODES = ("cTribNac",)
 
 
-class L10nBrFiscalDocument(spec_models.StackedModel):
+class L10nBrFiscalDocument(spec_models.StackedModel, spec_view.SpecViewMixin):
     """The DPS of a NFS-e Nacional, as a stacked spec model of the schema.
 
     A DPS declares a single service: infDPS has no list of items. The whole
@@ -135,6 +135,48 @@ class L10nBrFiscalDocument(spec_models.StackedModel):
     # unused member must stay out of the stack or it would be exported empty
     # next to the other one.
     _nfse10_stacking_skip_paths = ("nfse10_vTotTrib",)
+
+    # The generated "NFS-e Nacional Extras" page shows the DPS leiaute fields
+    # the form does not display. Most of them are filled from the fiscal lines
+    # right before the export, so the whole page is read-only: it is an audit
+    # of the DPS, not a second editing surface. Only the intermediary (not
+    # derived from any other field) stays editable.
+    _nfse10_view_only_missing_fields = True
+    _nfse10_view_page_title = "NFS-e Nacional Extras"
+    _nfse10_view_invisible = "document_type != 'SE'"
+    # NFS-e form is a primary view per document type (#6011): inject the page
+    # there only, keeping the generic fiscal document form untouched.
+    _nfse10_view_target_views = ("l10n_br_nfse.nfse_document_form_inherit",)
+    _nfse10_view_readonly = True
+    _nfse10_view_field_settings = {
+        "nfse10_interm": {"readonly": False},
+        "nfse10_serv": {"string": "Serviço"},
+        "nfse10_locPrest": {"string": "Local da prestação"},
+        "nfse10_cServ": {"string": "Código do serviço"},
+        "nfse10_valores": {"string": "Valores"},
+        "nfse10_vServPrest": {"string": "Valor do serviço"},
+        "nfse10_vDescCondIncond": {"string": "Descontos"},
+        "nfse10_trib": {"string": "Tributos"},
+        "nfse10_tribMun": {"string": "Tributos municipais"},
+        "nfse10_tribFed": {"string": "Tributos federais"},
+        "nfse10_piscofins": {"string": "PIS/COFINS"},
+        "nfse10_totTrib": {"string": "Total de tributos"},
+        "nfse10_pTotTrib": {"string": "Percentual de tributos"},
+    }
+    _nfse10_view_skip_fields = (
+        "nfse10_Id",
+        "nfse10_tpAmb",
+        "nfse10_dhEmi",
+        "nfse10_serie",
+        "nfse10_nDPS",
+        "nfse10_dCompet",
+        "nfse10_cLocEmi",
+        "nfse10_prest",
+        "nfse10_toma",
+        "nfse10_vTotTrib",
+        "nfse10_choice_vTotTrib",
+        "nfse10_choice_toma",
+    )
 
     # When dynamic stacking is applied the DPS structure is:
     # (+ content of the m2o is stacked in the parent / - standard m2o /

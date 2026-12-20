@@ -35,3 +35,11 @@ se foi, atualiza o documento.
 
 O módulo importa o XML de uma NFS-e Nacional ou de uma DPS e cria o documento
 fiscal correspondente.
+
+## Campos extras do DPS
+
+A aba *NFS-e Nacional Extras* mostra os campos do leiaute da DPS que o
+formulário não exibe. Como a maior parte deles é preenchida a partir das linhas
+fiscais no momento da exportação, a aba é somente leitura: serve para conferir
+a DPS gerada. O único campo editável nela é o intermediário
+(*Intermediário*), que não é derivado de outro campo.

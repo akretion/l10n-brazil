@@ -111,6 +111,14 @@ Seguindo esses passos, o módulo l10n_br_mdfe funcionará corretamente em
 conjunto com o l10n_br_account, permitindo a emissão de MDF-e sem
 valores financeiros associados.
 
+Campos extras
+-------------
+
+A aba *MDF-e Extras* é gerada a partir do leiaute e reúne os campos do
+MDF-e que as demais abas ainda não exibem (totais, lacres, autorizados,
+provedor de informação, pedidos etc.). Ela aparece somente nos
+documentos do tipo MDF-e (modelo 58) e não altera as demais abas.
+
 Known issues / Roadmap
 ======================
 

@@ -388,6 +388,12 @@ class SpecMixin(models.AbstractModel):
         self.env.registry.init_models(
             self.env.cr, remaining_models, {"module": odoo_module}
         )
+        for name in built_model_names:
+            model = self.env[name]
+            if hasattr(model, "_create_default_spec_views"):
+                # concrete schema models get their default list/form views
+                # generated from their own fields (see spec_view.py)
+                model._create_default_spec_views(self.env, odoo_module)
 
         # init_models just created ir.model.data records for the "MAGIC FIELDS"
         # of the remaining_models. If we let these fields, next Odoo update

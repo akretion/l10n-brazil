@@ -62,7 +62,7 @@ from odoo.addons.l10n_br_fiscal_edi.constants.fiscal import (
     DOCUMENT_STATE_SENDING,
 )
 from odoo.addons.l10n_br_fiscal_edi.tools import tax_authority_date_to_utc
-from odoo.addons.spec_driven_model.models import spec_models
+from odoo.addons.spec_driven_model.models import spec_models, spec_view
 
 from ..constants.nfe import (
     FISCAL_PAYMENT_MODE,
@@ -164,7 +164,7 @@ def filter_nfe_pdf(record):
     return filter_processador_edoc_nfe(record) or filter_imported_nfe(record)
 
 
-class NFe(spec_models.StackedModel):
+class NFe(spec_models.StackedModel, spec_view.SpecViewMixin):
     _name = "l10n_br_fiscal.document"
     _inherit = ["l10n_br_fiscal.document", "nfe.40.infnfe"]
 
@@ -179,6 +179,32 @@ class NFe(spec_models.StackedModel):
         "infnfe.cobr.fat",
         "infnfe.pag",
     )
+    # The generated "NF-e Extras" page holds the leiaute fields the other tabs
+    # do not show yet.
+    _nfe40_view_only_missing_fields = True
+    _nfe40_view_page_title = "NF-e Extras"
+    _nfe40_view_invisible = "document_type not in ['55', '65']"
+    # NF-e form is a primary view per document type (#6011): inject the page
+    # there only, keeping the generic fiscal document form untouched.
+    _nfe40_view_target_views = ("l10n_br_nfe.nfe_document_form_inherit",)
+    _nfe40_view_skip_fields = (
+        "nfe40_det",
+        # occasional groups handled by dedicated modules
+        "nfe40_cana",
+        "nfe40_agropecuario",
+    )
+    _nfe40_view_field_settings = {
+        "nfe40_ide": {"string": "Identificação"},
+        "nfe40_total": {"string": "Totais"},
+        "nfe40_ICMSTot": {"string": "Totais ICMS"},
+        "nfe40_ISSQNtot": {"string": "Totais ISSQN"},
+        "nfe40_retTrib": {"string": "Tributos retidos"},
+        "nfe40_transp": {"string": "Transporte"},
+        "nfe40_cobr": {"string": "Cobrança"},
+        "nfe40_fat": {"string": "Fatura"},
+        "nfe40_infAdic": {"string": "Informações adicionais"},
+        "nfe40_exporta": {"string": "Exportação"},
+    }
     # drop the non required stacked groups whose denormalized leaves are
     # all empty (e.g. avoid creating an inner tag for a m2o if none of the
     # denormalized inner attribute has been set). The attribute is checked
