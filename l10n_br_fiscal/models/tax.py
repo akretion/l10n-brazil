@@ -634,7 +634,17 @@ class Tax(models.Model):
 
         # Get Computed ICMS Tax to Update CST
         tax_dict_icms = taxes_dict.get("icms", {})
-        tax_dict_icms["cst_id"] = tax.cst_from_tax(fiscal_operation_type)
+        # PATCH 
+        # tax_dict_icms["cst_id"] = tax.cst_from_tax(fiscal_operation_type)
+        # ---
+        if tax_dict_icms.get("cst_id"):
+            if tax_dict_icms.get("cst_id").code == "20":
+                tax_dict_icms["cst_id"] = self.env.ref("l10n_br_fiscal.cst_icms_70")
+            if tax_dict_icms.get("cst_id").code == "00":
+                tax_dict_icms["cst_id"] = self.env.ref("l10n_br_fiscal.cst_icms_10")
+            if tax_dict_icms.get("cst_id").code == ("40", "41", "50", "51"):
+                tax_dict_icms["cst_id"] = self.env.ref("l10n_br_fiscal.cst_icms_30")
+
 
         if taxes_dict.get(tax.tax_domain):
             taxes_dict[tax.tax_domain]["icmsst_mva_percent"] = tax.icmsst_mva_percent
@@ -730,6 +740,30 @@ class Tax(models.Model):
         return self._compute_tax(tax, taxes_dict, **kwargs)
 
     @api.model
+    def _compute_ibscbs_tax(self, tax, taxes_dict, **kwargs):
+        """Compute an IBS/CBS tax honoring the gRed group of NT 2025.002.
+
+        Unlike the legacy taxes, the reduction granted by a cClassTrib is a
+        rate reduction and not a base reduction: vBC keeps the full amount
+        and the effective rate (pAliqEfet = percent_amount * (1 - pRedAliq))
+        is what is applied to it. Keeping the base untouched is also what
+        lets the NF-e export report vBC, pIBSUF/pCBS and gRed consistently.
+        """
+        tax_dict = self._compute_tax(
+            tax, taxes_dict, **dict(kwargs, compute_reduction=False)
+        )
+        reduction = tax_dict.get("percent_reduction") or 0.00
+        if reduction and tax_dict["base_type"] == TAX_BASE_TYPE_PERCENT:
+            company = kwargs.get("company", tax.env.company)
+            currency = kwargs.get("currency", company.currency_id)
+            tax_dict["tax_value"] = currency.round(
+                tax_dict.get("base", 0.00)
+                * (tax_dict["percent_amount"] / 100)
+                * (1 - reduction / 100)
+            )
+        return tax_dict
+
+    @api.model
     def _compute_ibs(self, tax, taxes_dict, **kwargs):
         """The IBS (Tax on Goods and Services) must have the
         following taxes removed from its calculation base:
@@ -761,7 +795,7 @@ class Tax(models.Model):
                 + tax_dict_pis.get("tax_value", 0.00)
                 + tax_dict_cofins.get("tax_value", 0.00)
             )
-        return self._compute_tax(tax, taxes_dict, **kwargs)
+        return self._compute_ibscbs_tax(tax, taxes_dict, **kwargs)
 
     @api.model
     def _compute_cbs(self, tax, taxes_dict, **kwargs):
@@ -795,7 +829,7 @@ class Tax(models.Model):
                 + tax_dict_pis.get("tax_value", 0.00)
                 + tax_dict_cofins.get("tax_value", 0.00)
             )
-        return self._compute_tax(tax, taxes_dict, **kwargs)
+        return self._compute_ibscbs_tax(tax, taxes_dict, **kwargs)
 
     @api.model
     def _compute_is(self, tax, taxes_dict, **kwargs):

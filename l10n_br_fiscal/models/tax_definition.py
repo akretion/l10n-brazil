@@ -619,6 +619,12 @@ class TaxDefinition(models.Model):
         for record in self:
             if record.icms_regulation_id:
                 domain = self._get_search_domain(record)
+                if record.is_benefit:
+                    domain.append(("is_benefit", "=", True))
+                    domain.append(("code", "=", record.code))
+                else:
+                    domain.append(("is_benefit", "=", False))
+
                 if record.env["l10n_br_fiscal.tax.definition"].search_count(domain):
                     raise ValidationError(
                         _(

@@ -178,6 +178,61 @@ class TestFiscalTax(TransactionCase):
 
         self._check_compute_taxes_result(test_result, compute_result, currency)
 
+    def test_compute_taxes_ibs_cbs_rate_reduction(self):
+        """A redução do cClassTrib incide na alíquota, não na base (gRed)"""
+
+        kwargs = self._create_compute_taxes_kwargs()
+        currency = kwargs["company"].currency_id
+
+        fiscal_taxes = self.env["l10n_br_fiscal.tax"]
+        fiscal_taxes |= (
+            self.env.ref("l10n_br_fiscal.tax_icms_7")
+            + self.env.ref("l10n_br_fiscal.tax_ipi_15")
+            + self.env.ref("l10n_br_fiscal.tax_pis_0_65")
+            + self.env.ref("l10n_br_fiscal.tax_cofins_3")
+            + self.env.ref("l10n_br_fiscal.tax_ibs_0_1_red_60")
+            + self.env.ref("l10n_br_fiscal.tax_cbs_0_9_red_60")
+        )
+
+        compute_result = fiscal_taxes.compute_taxes(**kwargs)
+
+        # Mesma base do test_compute_taxes_01: a redução de 60% do
+        # cClassTrib não reduz a base de cálculo, apenas a alíquota,
+        # 0,10% -> 0,04% (IBS) e 0,90% -> 0,36% (CBS).
+        test_result = {
+            "taxes": {
+                "ibs": {
+                    "base": 30.54,
+                    "percent_amount": 0.10,
+                    "percent_reduction": 60.0,
+                    "tax_value": 0.01,
+                },
+                "cbs": {
+                    "base": 30.54,
+                    "percent_amount": 0.90,
+                    "percent_reduction": 60.0,
+                    "tax_value": 0.11,
+                },
+            },
+        }
+
+        for tax_domain in test_result["taxes"]:
+            for tax_field, expected in test_result["taxes"][tax_domain].items():
+                self.assertEqual(
+                    float_compare(
+                        expected,
+                        compute_result["taxes"][tax_domain][tax_field],
+                        precision_rounding=currency.rounding,
+                    ),
+                    0,
+                    "{} {} {} {}".format(
+                        tax_domain,
+                        tax_field,
+                        expected,
+                        compute_result["taxes"][tax_domain][tax_field],
+                    ),
+                )
+
     def test_compute_taxes_02(self):
         """Testa o calculo dos impostos venda para pessoa física"""
 
