@@ -1,6 +1,8 @@
 # Copyright (C) 2024 Diego Paradeda - KMEE
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
+
 from odoo import fields, models
+from odoo.tools import float_compare, float_round
 
 
 class StockPicking(models.Model):
@@ -53,8 +55,8 @@ class StockPicking(models.Model):
                         vol_data["nfe40_marca"] = (
                             vol_data["nfe40_marca"] or product_nfe40_marca
                         )
-                        pesoL = line.qty_done * line.product_id.net_weight
-                        pesoB = line.qty_done * line.product_id.weight
+                        pesoL = line.reserved_uom_qty * line.product_id.net_weight
+                        pesoB = line.reserved_uom_qty * line.product_id.weight
                         vol_data["nfe40_pesoL"] += pesoL
                         vol_data["nfe40_pesoB"] += 0 if manual_weight else pesoB
                     vols_data.append(vol_data)
@@ -83,7 +85,17 @@ class StockPicking(models.Model):
             for line in picking_id.move_line_ids_without_package.filtered(
                 lambda ml: not ml.package_level_id and not ml.result_package_id
             ):
-                new_vol["nfe40_qVol"] += line.qty_done
+
+                nfe40_qVol = line.reserved_uom_qty
+                if line.product_id.packaging_ids:
+                    packaging = line.product_id.packaging_ids[0]
+                    if nfe40_qVol > 0.0 and packaging.qty > 0.0:
+                        rounded_qty = float_round(
+                            nfe40_qVol / packaging.qty, precision_rounding=1.0,
+                            rounding_method="HALF-UP")
+                        nfe40_qVol = rounded_qty
+
+                new_vol["nfe40_qVol"] += nfe40_qVol
                 new_vol["nfe40_esp"] = (
                     new_vol["nfe40_esp"] or line.product_id.product_volume_type
                 )
@@ -93,8 +105,8 @@ class StockPicking(models.Model):
                     else ""
                 )
                 new_vol["nfe40_marca"] = new_vol["nfe40_marca"] or product_nfe40_marca
-                pesoL = line.qty_done * line.product_id.net_weight
-                pesoB = line.qty_done * line.product_id.weight
+                pesoL = line.reserved_uom_qty * line.product_id.net_weight
+                pesoB = line.reserved_uom_qty * line.product_id.weight
                 new_vol["nfe40_pesoL"] += pesoL
                 new_vol["nfe40_pesoB"] += pesoB
 
