@@ -73,7 +73,7 @@ class StockInvoiceOnshipping(models.TransientModel):
 
     def _build_invoice_values_from_pickings(self, pickings):
         # Gera o numero do documento fiscal antes de criar a fatura
-        self._pre_generate_document_number(pickings)
+        # self._pre_generate_document_number(pickings)
 
         invoice, values = super()._build_invoice_values_from_pickings(pickings)
         picking = fields.first(pickings)
@@ -82,6 +82,7 @@ class StockInvoiceOnshipping(models.TransientModel):
             return invoice, values
 
         fiscal_vals = picking._prepare_br_fiscal_dict()
+        fiscal_vals["document_number"] = False
 
         if not fiscal_vals.get("document_type_id"):
             # não sobrescreve os dados caso ás informações já tenham sido geradas
