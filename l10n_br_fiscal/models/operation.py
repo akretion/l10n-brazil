@@ -321,10 +321,17 @@ class Operation(models.Model):
             partner=partner,
             product=product,
             ind_final=ind_final,
+            reference_date=reference_date,
         )
 
     def _select_best_line(
-        self, lines, company=None, partner=None, product=None, ind_final=None
+        self,
+        lines,
+        company=None,
+        partner=None,
+        product=None,
+        ind_final=None,
+        reference_date=None,
     ):
         if not lines:
             return self.env["l10n_br_fiscal.operation.line"]
