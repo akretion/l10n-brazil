@@ -40,6 +40,7 @@ from odoo.addons.l10n_br_fiscal.constants.fiscal import (
     DOCUMENT_STATE_OPEN,
     EDOC_PURPOSE_CREDITO,
     EDOC_PURPOSE_DEBITO,
+    EDOC_PURPOSE_DEVOLUCAO,
     EVENT_ENV_HML,
     EVENT_ENV_PROD,
     EVENTO_RECEBIDO,
@@ -157,6 +158,13 @@ class NFe(spec_models.StackedModel):
         "infnfe.cobr",
         "infnfe.cobr.fat",
     )
+    # drop the non required stacked groups whose denormalized leaves are
+    # all empty (e.g. avoid creating an inner tag for a m2o if none of the
+    # denormalized inner attribute has been set). The attribute is checked
+    # by spec_driven_model only when the nfe40 leiaute is the one being
+    # exported, so sibling schemas stacked on this same model are not
+    # affected.
+    _nfe40_export_m2o_prune_empty_groups = True
     _nfe_search_keys = ["nfe40_Id"]
 
     # When dynamic stacking is applied the NFe structure is:
@@ -223,6 +231,13 @@ class NFe(spec_models.StackedModel):
         compute="_compute_id_tag",
         inverse="_inverse_nfe40_Id",
     )
+
+    @api.model
+    def _get_document_type_form_views(self):
+        views = super()._get_document_type_form_views()
+        for document_type in (MODELO_FISCAL_NFE, MODELO_FISCAL_NFCE):
+            views[document_type] = "l10n_br_nfe.nfe_document_form_inherit"
+        return views
 
     ##########################
     # NF-e tag: id
@@ -668,8 +683,15 @@ class NFe(spec_models.StackedModel):
     )
 
     # vNF has no IBS nor CBS (NT 2025.002, rule W16-10); the total with the
-    # ones charged on top of the price goes in vNFTot (NT 2026.008)
-    nfe40_vNF = fields.Monetary(related="fiscal_total_without_rtc")
+    # ones charged on top of the price goes in vNFTot (NT 2026.008).
+    # The withholdings go in the retTrib group and do not reduce vNF (MOC,
+    # grupo W, vNF), so they are added back to the net fiscal total.
+    nfe40_vNF = fields.Monetary(compute="_compute_nfe40_vNF")
+
+    @api.depends("fiscal_total_without_rtc", "amount_tax_withholding")
+    def _compute_nfe40_vNF(self):
+        for doc in self:
+            doc.nfe40_vNF = doc.fiscal_total_without_rtc + doc.amount_tax_withholding
 
     nfe40_vTotTrib = fields.Monetary(related="amount_estimate_tax")
 
@@ -984,96 +1006,84 @@ class NFe(spec_models.StackedModel):
         self.ensure_one()
         return bool(self.fiscal_line_ids.filtered("tax_classification_id"))
 
-    def _export_field(self, xsd_field, class_obj, member_spec, export_value=None):
-        if xsd_field == "nfe40_tpAmb":
-            self.env.context = dict(self.env.context)
-            self.env.context.update({"tpAmb": self[xsd_field]})
-            return super()._export_field(
-                xsd_field, class_obj, member_spec, export_value
-            )
+    def _export_value_nfe40_tpAmb(self, class_obj, member_spec, export_value=None):
+        # make the environment visible to the other export hooks: in
+        # homologation the name of the destinatario is anonymized
+        self.env.context = dict(self.env.context)
+        self.env.context.update({"tpAmb": self.nfe40_tpAmb})
+        return None
 
-        if xsd_field == "nfe40_vNFTot":
-            # NT 2025.002 (rule W60): total of the NF-e considering the
-            # IBS/CBS/IS taxes. This mirrors fiscal_amount_total, which
-            # already honors each tax group's "tax_include" flag: taxes
-            # flagged as included in the price do not add to the total,
-            # taxes flagged as "outside" do. In the 2026 transition the
-            # IBS/CBS/IS groups are set as included, so vNFTot equals vNF;
-            # switching those groups to "outside" makes them compose this
-            # total and not vNF, which follows fiscal_total_without_rtc.
-            if not self._nfe_export_ibscbs_totals():
-                return False
-            return f"{self.fiscal_amount_total:.2f}"
+    def _export_value_nfe40_vNFTot(self, class_obj, member_spec, export_value=None):
+        # NT 2025.002 (rule W60): total of the NF-e considering the
+        # IBS/CBS/IS taxes. This mirrors fiscal_amount_total, which
+        # already honors each tax group's "tax_include" flag: taxes
+        # flagged as included in the price do not add to the total,
+        # taxes flagged as "outside" do. In the 2026 transition the
+        # IBS/CBS/IS groups are set as included, so vNFTot equals vNF;
+        # switching those groups to "outside" makes them compose this
+        # total and not vNF, which follows fiscal_total_without_rtc.
+        if not self._nfe_export_ibscbs_totals():
+            return False
+        # Withholdings do not reduce the total either (retTrib).
+        amount = self.fiscal_amount_total + self.amount_tax_withholding
+        return f"{amount:.2f}"
 
-        return super()._export_field(xsd_field, class_obj, member_spec, export_value)
-
-    def _export_many2one(self, field_name, xsd_required, class_obj=None):
-        """
-        Overriden to avoid creating inner tag for m2o if none of the
-        denormalized inner attribute has been set.
-        """
-        self.ensure_one()
-        if (
-            field_name.startswith("nfe40_")
-            and field_name in self._get_stacking_points()
+    def _export_m2o_nfe40_ISSQNtot(self, xsd_required, class_obj):
+        if not any(
+            t == "issqn" for t in self.nfe40_det.mapped("product_id.tax_icms_or_issqn")
         ):
-            if field_name == "nfe40_ISSQNtot" and not any(
-                t == "issqn"
-                for t in self.nfe40_det.mapped("product_id.tax_icms_or_issqn")
-            ):
-                return False
+            return False
+        # the hook exempts the group from the generic pruning of the empty
+        # optional stacked groups: keep leaving the optional totals out
+        # while none of their denormalized leaves is set
+        if not xsd_required and self._export_m2o_stacking_point_empty("nfe40_ISSQNtot"):
+            return False
+        return None
 
-            if (not xsd_required) and field_name not in ["nfe40_enderDest"]:
-                comodel = self.env[
-                    self._get_stacking_points().get(field_name).comodel_name
-                ]
-                fields = [
-                    f
-                    for f in comodel._fields
-                    if f.startswith(self._spec_prefix())
-                    and f in self._fields.keys()
-                    and f not in self._get_stacking_points().keys()
-                ]
-                sub_tag_read = self.read(fields)[0]
-                if not any(
-                    v
-                    for k, v in sub_tag_read.items()
-                    if k.startswith(self._spec_prefix())
-                ):
-                    return False
+    def _export_m2o_nfe40_enderDest(self, xsd_required, class_obj):
+        # enderDest is always declared, even when empty: the hook exempts
+        # the field from the pruning of empty optional stacked groups
+        return None
 
-        if (
-            field_name == "nfe40_emit"
-            and self.fiscal_operation_type == "out"
-            and self.issuer == "company"
-        ):
+    def _export_m2o_nfe40_emit(self, xsd_required, class_obj):
+        if self.fiscal_operation_type == "out" and self.issuer == "company":
             self._set_nfe40_IEST()
-            res = super()._export_many2one(field_name, xsd_required, class_obj)
+            res = self._export_m2o_generic("nfe40_emit", xsd_required, class_obj)
             if self.company_l10n_br_ie_code_st:
                 res.IEST = self.company_l10n_br_ie_code_st
             return res
+        return None
 
-        if field_name == "nfe40_dest" and self.document_type == MODELO_FISCAL_NFCE:
+    def _export_m2o_nfe40_dest(self, xsd_required, class_obj):
+        if not self.nfe40_dest:
+            # <dest> is optional in the leiaute: leave it out rather than
+            # exporting an empty group. The hook is dispatched even when the
+            # m2o is empty, so it has to make this decision itself.
+            return False
+        if self.document_type == MODELO_FISCAL_NFCE:
             if not self.partner_id.vat:
-                return None
-
+                return False
             # CPF or CNPJ come from the partner, without punctuation
-            res = super()._export_many2one(field_name, xsd_required, class_obj)
+            res = self._export_m2o_generic("nfe40_dest", xsd_required, class_obj)
             res.enderDest = None
             res.xNome = None
-
             return res
+        return None
 
-        return super()._export_many2one(field_name, xsd_required, class_obj)
+    def _export_o2m_nfe40_NFref(self, relational_data, class_obj):
+        if self.edoc_purpose == EDOC_PURPOSE_DEVOLUCAO:
+            # Return NF-e reference the original documents per item in
+            # det/DFeReferenciado and NFref is forbidden (NT 2025.002,
+            # VC02-14 and VC02-05). The related documents are kept.
+            return []
+        return relational_data
 
-    def _export_one2many(self, field_name, class_obj=None):
-        res = super()._export_one2many(field_name, class_obj)
+    def _export_o2m_nfe40_det(self, relational_data, class_obj):
         i = 0
-        for field_data in res:
+        for field_data in relational_data:
             i += 1
-            if class_obj._fields[field_name].comodel_name == "nfe.40.det":
-                field_data.nItem = i
-        return res
+            field_data.nItem = i
+        return relational_data
 
     @api.model
     def _prepare_import_dict(
@@ -1282,6 +1292,7 @@ class NFe(spec_models.StackedModel):
         result = super()._document_check()
         for record in self.filtered(filter_processador_edoc_nfe):
             record._check_nfe_credit_debit_note()
+            record._check_nfe_item_references()
         return result
 
     def _nfe_note_forbidden_tax_groups(self):
@@ -1441,6 +1452,64 @@ class NFe(spec_models.StackedModel):
                     )
                 )
         return errors
+
+    def _check_nfe_item_references(self):
+        """Check the item references (det/DFeReferenciado) of a return NF-e.
+
+        SEFAZ does not check the item number against the original document,
+        so a wrong reference is authorized: block it before sending.
+        """
+        self.ensure_one()
+        if (
+            self.edoc_purpose != EDOC_PURPOSE_DEVOLUCAO
+            or self.issuer != DOCUMENT_ISSUER_COMPANY
+        ):
+            return
+        errors = []
+        references = set()
+        issuers = set()
+        for line in self.fiscal_line_ids:
+            label = line.name or line.product_id.display_name
+            related = line._get_ref_document_related()
+            if not related:
+                errors.append(_("%(line)s: set the referenced document.", line=label))
+                continue
+            key = related.document_key
+            if not key:
+                errors.append(
+                    _(
+                        "%(line)s: the referenced document has no access key.",
+                        line=label,
+                    )
+                )
+                continue
+            item = line.ref_document_item
+            if not 1 <= item <= 990:
+                errors.append(
+                    _(
+                        "%(line)s: set the referenced item number (1 to 990).",
+                        line=label,
+                    )
+                )
+            elif (key, item) in references:
+                errors.append(
+                    _(
+                        "%(line)s: item %(item)s of document %(key)s is already "
+                        "referenced by another line.",
+                        line=label,
+                        item=item,
+                        key=key,
+                    )
+                )
+            references.add((key, item))
+            # CNPJ/CPF of the issuer (VC02-40)
+            issuers.add(key[6:20])
+        if len(issuers) > 1:
+            errors.append(_("All the referenced documents must have the same issuer."))
+        if errors:
+            raise UserError(
+                _("Return NF-e item references:\n%(errors)s", errors="\n".join(errors))
+            )
 
     def _serialize(self, edocs):
         edocs = super()._serialize(edocs)
@@ -2263,7 +2332,12 @@ class NFe(spec_models.StackedModel):
                         retevento.infEvento.dhRegEvento
                     ),
                     protocol_number=retevento.infEvento.nProt,
-                    file_response_xml=processo.retorno.content.decode("utf-8"),
+                    file_response_xml=(
+                        self.cancel_event_id._nfe_build_proc_evento(
+                            processo.retorno.content, retevento.infEvento.nProt
+                        )
+                        or processo.retorno.content.decode("utf-8")
+                    ),
                 )
 
     def _document_correction(self, justificative):
@@ -2334,12 +2408,19 @@ class NFe(spec_models.StackedModel):
                 else False
             )
 
+        proc_evento = (
+            status_code in EVENTO_RECEBIDO
+            and event_id._nfe_build_proc_evento(
+                processo.retorno.content, protocol_number
+            )
+        )
         event_id.set_done(
             status_code=status_code,
             response=response,
             protocol_date=protocol_date,
             protocol_number=protocol_number,
-            file_response_xml=file_response_xml,
+            # a registered letter is stored as the procEventoNFe
+            file_response_xml=proc_evento or file_response_xml,
         )
 
         if retevento is not None and status_code in EVENTO_RECEBIDO:

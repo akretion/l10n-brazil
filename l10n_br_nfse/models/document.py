@@ -9,7 +9,7 @@ from erpbrasil.edoc.provedores.cidades import NFSeFactory
 from erpbrasil.transmissao import TransmissaoSOAP
 from requests import Session
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 from odoo.addons.l10n_br_fiscal.constants.fiscal import (
     EVENT_ENV_HML,
@@ -72,11 +72,19 @@ class Document(models.Model):
         string="Civil Construction ART",
     )
 
+    @api.model
+    def _get_document_type_form_views(self):
+        views = super()._get_document_type_form_views()
+        views[MODELO_FISCAL_NFSE] = "l10n_br_nfse.nfse_document_form_inherit"
+        return views
+
     def make_pdf(self):
         if not self.filtered(filter_processador_edoc_nfse):
             return super().make_pdf()
-        pdf = self.env.ref("l10n_br_nfse.report_br_nfse_danfe")._render_qweb_pdf(
-            self.ids
+        # Odoo 16: IrActionsReport._render_qweb_pdf(report_ref, res_ids=None) —
+        # o 1o argumento posicional é o report_ref (xmlid).
+        pdf = self.env["ir.actions.report"]._render_qweb_pdf(
+            "l10n_br_nfse.report_br_nfse_danfe", self.ids
         )[0]
 
         if self.document_number:

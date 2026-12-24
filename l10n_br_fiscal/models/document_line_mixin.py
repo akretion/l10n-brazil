@@ -106,6 +106,7 @@ class FiscalDocumentLineMixin(models.AbstractModel):
         """
         return [
             "_compute_tax_fields",
+            "_compute_icms_cst_id",
             "_compute_fiscal_tax_ids",
             "_compute_tax_classification_id",
             "_compute_product_fiscal_fields",
@@ -234,6 +235,7 @@ class FiscalDocumentLineMixin(models.AbstractModel):
         "fiscal_operation_line_id",
         "cfop_id",
         "icms_relief_value",
+        "icms_relief_type",
         "insurance_value",
         "other_value",
         "freight_value",
@@ -407,7 +409,19 @@ class FiscalDocumentLineMixin(models.AbstractModel):
         return mask_dict
 
     def write(self, vals):
+        # The tax engine writes False even when the tax was already absent.
+        # Preserve a manual CST on those lines and any CST supplied in this write.
+        previous_icms = self.browse()
+        if (
+            "icms_cst_id" not in vals
+            and ("icms_tax_id" in vals or "icmssn_tax_id" in vals)
+            and not (vals.get("icms_tax_id") or vals.get("icmssn_tax_id"))
+        ):
+            previous_icms = self.filtered(
+                lambda line: line.icms_tax_id or line.icmssn_tax_id
+            )
         res = super().write(vals)
+        previous_icms._clear_icms_cst_if_untaxed()
 
         # Verifica se algum campo de imposto relevante foi alterado no 'write'
         tax_fields_in_vals = [fld for fld in vals if fld in FISCAL_TAX_ID_FIELDS]
@@ -444,6 +458,33 @@ class FiscalDocumentLineMixin(models.AbstractModel):
     def _onchange_fiscal_taxes(self):
         self._update_fiscal_tax_ids()
 
+    @api.onchange("icms_tax_id", "icmssn_tax_id")
+    def _clear_icms_cst_if_untaxed(self):
+        for line in self:
+            if not (line.icms_tax_id or line.icmssn_tax_id or line._is_imported()):
+                line.icms_cst_id = False
+
+    @api.depends(
+        "icms_tax_id",
+        "icmssn_tax_id",
+        "icmsst_tax_id",
+        "fiscal_operation_line_id",
+        "tax_icms_or_issqn",
+    )
+    def _compute_icms_cst_id(self):
+        for line in self.filtered(lambda ln: not ln._is_imported()):
+            tax = line.icms_tax_id or line.icmssn_tax_id
+            if tax and line.fiscal_operation_line_id:
+                # _compute_icmsst overrides the CST of regular ICMS only.
+                if line.icms_tax_id and line.icmsst_tax_id:
+                    tax = line.icmsst_tax_id
+                operation_type = tax._fiscal_operation_type(
+                    line.fiscal_operation_line_id
+                )
+                line.icms_cst_id = tax.cst_from_tax(operation_type)
+            elif line.tax_icms_or_issqn == TAX_DOMAIN_ISSQN:
+                line.icms_cst_id = False
+
     @api.depends(
         "partner_id",
         "fiscal_tax_ids",
@@ -467,7 +508,6 @@ class FiscalDocumentLineMixin(models.AbstractModel):
         "fiscal_operation_line_id",
         "cfop_id",
         "icms_origin",
-        "icms_cst_id",
         "ind_final",
         "icms_relief_id",
         "tax_classification_id",
@@ -527,7 +567,6 @@ class FiscalDocumentLineMixin(models.AbstractModel):
                     operation_line=line.fiscal_operation_line_id,
                     cfop=line.cfop_id,
                     icms_origin=line.icms_origin,
-                    icms_cst_id=line.icms_cst_id,
                     ind_final=line.ind_final,
                     icms_relief_id=line.icms_relief_id,
                     reference_date=line._get_fiscal_reference_date(),
@@ -781,9 +820,7 @@ class FiscalDocumentLineMixin(models.AbstractModel):
 
     def _prepare_fields_icms(self, tax_dict):
         self.ensure_one()
-        cst_id = tax_dict.get("cst_id").id if tax_dict.get("cst_id") else False
         return {
-            "icms_cst_id": cst_id,
             "icms_base_type": tax_dict.get("icms_base_type", ICMS_BASE_TYPE_DEFAULT),
             "icms_base": tax_dict.get("base", 0.0),
             "icms_percent": tax_dict.get("percent_amount", 0.0),
@@ -822,11 +859,9 @@ class FiscalDocumentLineMixin(models.AbstractModel):
 
     def _prepare_fields_icmssn(self, tax_dict):
         self.ensure_one()
-        cst_id = tax_dict.get("cst_id").id if tax_dict.get("cst_id") else False
         icmssn_base = tax_dict.get("base", 0.0)
         icmssn_credit_value = tax_dict.get("tax_value", 0.0)
         return {
-            "icms_cst_id": cst_id,
             "icmssn_base": icmssn_base,
             "icmssn_percent": tax_dict.get("percent_amount"),
             "icmssn_reduction": tax_dict.get("percent_reduction"),
@@ -1028,7 +1063,12 @@ class FiscalDocumentLineMixin(models.AbstractModel):
 
     @api.model
     def _rm_fields_to_amount(self):
-        return ["icms_relief_value"]
+        fields_to_remove = []
+        # indDeduzDeson (NT 2023.004): the ICMS relief is only deducted
+        # from vProd/vNF when explicitly indicated.
+        if self.icms_relief_type == "1":
+            fields_to_remove.append("icms_relief_value")
+        return fields_to_remove
 
     def _get_report_product_code(self):
         """Product reference printed before the description, as the product
@@ -1408,7 +1448,7 @@ class FiscalDocumentLineMixin(models.AbstractModel):
         precompute=True,
     )
 
-    partner_order = fields.Char(string="Partner Order (xPed)", size=15)
+    partner_order = fields.Char(string="Partner Order (xPed)", size=32)
 
     partner_order_line = fields.Char(string="Partner Order Line (nItemPed)", size=6)
 
@@ -1548,7 +1588,7 @@ class FiscalDocumentLineMixin(models.AbstractModel):
         string="CST ICMS",
         domain="[('tax_domain', '=', {'1': 'icmssn', '2': 'icmssn', "
         "'3': 'icms'}.get(tax_framework))]",
-        compute="_compute_tax_fields",
+        compute="_compute_icms_cst_id",
         store=True,
         precompute=True,
         readonly=False,
@@ -1638,6 +1678,19 @@ class FiscalDocumentLineMixin(models.AbstractModel):
     # motDesICMS - Motivo da desoneração do ICMS
     icms_relief_id = fields.Many2one(
         comodel_name="l10n_br_fiscal.icms.relief", string="ICMS Relief"
+    )
+
+    # indDeduzDeson - Indicador de dedução do valor do ICMS desonerado
+    icms_relief_type = fields.Selection(
+        selection=[
+            ("0", "0 - Do not deduct the ICMS Relief"),
+            ("1", "1 - Deduct ICMS Relief from Product Amount"),
+        ],
+        string="ICMS Relief Deduction",
+        default="0",
+        help="indDeduzDeson (NT 2023.004): indicates whether the ICMS relief "
+        "value (vICMSDeson) is deducted from the item value (vProd) and "
+        "from the document total (vNF).",
     )
 
     # vICMSDeson - Valor do ICMS desonerado

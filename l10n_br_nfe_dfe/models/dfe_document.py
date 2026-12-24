@@ -137,11 +137,13 @@ class L10nBrFiscalDfeDocument(models.Model):
             "res_model": record._name,
             "res_id": record.id,
             "view_mode": "form",
+            "views": [(record.get_formview_id(), "form")],
         }
 
     def import_document(self):
         if self.fiscal_type != "nfe":
             return super().import_document()
+        self._check_import_allowed()
         complete = self._get_complete_dfe()
         if not complete or not complete.attachment_id:
             raise UserError(

@@ -55,6 +55,44 @@ class AccountMoveLine(models.Model):
         " and '3-3' for the last installment.",
     )
 
+    # forcing store=True for these fields makes it easier to plug in SQL bill
+    # reconciliation and makes it compatible with the
+    # stock_picking_bill_matching module for instance.
+    partner_order = fields.Char(
+        related="fiscal_document_line_id.partner_order", store=True
+    )
+    partner_order_line = fields.Char(
+        related="fiscal_document_line_id.partner_order_line", store=True
+    )
+
+    @api.model
+    def _get_bill_matching_reference_sql(self, alias):
+        """Duck-typing hook picked up dynamically by stock_picking_bill_matching.
+
+        The `alias` argument (e.g. 'aml' or 'sm') is passed by the SQL view
+        builder. Lives here (and not in l10n_br_purchase_stock) so the vendor
+        bill side carries a reference whenever the localization is installed,
+        with or without purchase/stock.
+
+        The item part is normalized numerically so that references with
+        different zero-padding ('P00015-1' vs 'P00015-001') still reconcile;
+        both parts are trimmed and truncated to the fiscal field sizes
+        (partner_order is a Char(32), partner_order_line a Char(6)) so the
+        expression matches what the ORM actually stored. Keep it aligned
+        with the stock.move side in l10n_br_purchase_stock.
+        """
+        item = (
+            f"COALESCE(NULLIF(REGEXP_REPLACE("
+            f"BTRIM(LEFT(COALESCE({alias}.partner_order_line, ''), 6)), "
+            f"'[^0-9]', '', 'g'), '')::int::varchar, "
+            f"NULLIF(BTRIM(LEFT(COALESCE({alias}.partner_order_line, ''), 6)), ''), "
+            f"'')"
+        )
+        return (
+            f"NULLIF(BTRIM(LEFT(COALESCE({alias}.partner_order, ''), 32)) "
+            f"|| '-' || {item}, '-')"
+        )
+
     # -------------------------------------------------------------------------
     # SHADOWED FIELDS SYNC
     # These fields have the same name in account.move.line
@@ -571,6 +609,7 @@ class AccountMoveLine(models.Model):
         "icms_origin",
         "ind_final",
         "icms_relief_value",
+        "icms_relief_type",
     )
     def _compute_totals(self):
         """
@@ -625,11 +664,10 @@ class AccountMoveLine(models.Model):
                 line.price_total = taxes_res["total_included"]
 
                 line.price_total += (
-                    line.insurance_value
-                    + line.other_value
-                    + line.freight_value
-                    - line.icms_relief_value
+                    line.insurance_value + line.other_value + line.freight_value
                 )
+                if line.icms_relief_type == "1":
+                    line.price_total -= line.icms_relief_value
             else:
                 # If no tax, just compute the total based on price_unit and quantity
                 subtotal = line.quantity * line_discount_price_unit
@@ -841,6 +879,10 @@ class AccountMoveLine(models.Model):
     def _onchange_tax_classification_id(self):
         if self.fiscal_document_line_id:
             self.fiscal_document_line_id._onchange_tax_classification_id()
+
+    @api.onchange("icms_tax_id", "icmssn_tax_id")
+    def _onchange_icms_tax_id(self):
+        self.fiscal_document_line_id._clear_icms_cst_if_untaxed()
 
     @api.onchange(*FISCAL_TAX_ID_FIELDS)
     def _onchange_fiscal_taxes(self):

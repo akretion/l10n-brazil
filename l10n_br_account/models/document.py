@@ -361,7 +361,10 @@ class FiscalDocument(models.Model):
         bill no longer holds the document.
         """
         self.ensure_one()
-        moves = self.move_ids.filtered(
+        # Only decides a state shown on the inbox, which a fiscal user reads
+        # without access to bills: the sudo read stays here and only the
+        # message text leaves. Opening the bill still asks for its access.
+        moves = self.sudo().move_ids.filtered(
             lambda move: move.move_type in ("in_invoice", "in_refund")
             and move.state != "cancel"
         )
@@ -406,3 +409,22 @@ class FiscalDocument(models.Model):
                 _("The document cannot be imported due to incomplete lines:\n%s")
                 % "\n".join(errors)
             )
+
+    def dfe_utilization_from_bills(self):
+        """Inbox utilization while a vendor bill for this document is posted.
+
+        ``l10n_br_fiscal_dfe`` calls this when accounting is installed. A
+        draft or cancelled bill does not count, so cancelling the bill
+        returns an authorized inbox row to available.
+        """
+        self.ensure_one()
+        # Read-only decision of a computed field shown to users without
+        # access to bills; nothing with sudo is returned.
+        posted = self.sudo().move_ids.filtered(
+            lambda move: (
+                move.company_id == self.company_id
+                and move.move_type in ("in_invoice", "in_refund")
+                and move.state == "posted"
+            )
+        )
+        return "posted" if posted else False
